@@ -1,0 +1,36 @@
+name: LumveroStrike
+options:
+  bundleIdPrefix: private.lumvero
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: de
+settings:
+  SWIFT_VERSION: "6.0"
+  IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+packages:
+  LumveroCore:
+    path: .
+targets:
+  LumveroStrike:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - UI
+      - Render
+      - Audio
+      - Data
+    resources:
+      - Resources/Assets.xcassets
+      - Resources/Localizable.xcstrings
+      - PrivacyInfo.xcprivacy
+    dependencies:
+      - package: LumveroCore
+        product: LumveroCore
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: private.lumvero.strike
+      INFOPLIST_FILE: Info.plist
+      GENERATE_INFOPLIST_FILE: NO
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SWIFT_VERSION: "6.0"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

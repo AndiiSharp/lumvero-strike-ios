@@ -1,0 +1,59 @@
+included:
+  - strike
+excluded:
+  - strike/.build
+  - strike/LumveroStrike.xcodeproj
+  - .build
+  - vendor
+  - research
+
+disabled_rules:
+  - todo
+  - trailing_comma
+  - blanket_disable_command
+
+line_length:
+  warning: 140
+  error: 200
+  ignores_comments: true
+  ignores_urls: true
+  ignores_interpolated_strings: true
+
+identifier_name:
+  min_length: 1
+  max_length: 50
+  allowed_symbols: ["_"]
+
+type_name:
+  min_length: 3
+  max_length: 50
+
+file_length:
+  warning: 450
+  error: 700
+
+type_body_length:
+  warning: 280
+  error: 450
+
+function_body_length:
+  warning: 70
+  error: 140
+
+function_parameter_count:
+  warning: 6
+  error: 10
+
+cyclomatic_complexity:
+  warning: 12
+  error: 25
+
+nesting:
+  type_level: 2
+  function_level: 4
+
+force_cast: warning
+force_try: warning
+large_tuple: 3
+
+reporter: emoji

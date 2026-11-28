@@ -1,0 +1,332 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3E3B7B43BA632A57C4A95ADD /* LumveroStrikeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3985BEF3B3DB667D9BB00E /* LumveroStrikeApp.swift */; };
+		4257BC3A2597BCFE18200503 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740671FB770123DEC4385B4D /* Controls.swift */; };
+		EB7879568E9B5B57FE11F972 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D2AE0851F11A90EAC4E694 /* HomeView.swift */; };
+		3DFEF1E4525F41C443A5F7DF /* MatchScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A6F21ECA4A682CDFB494AB /* MatchScreen.swift */; };
+		403D9FE2475F8ED9677CECD9 /* Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26EE15913F56897937906F92 /* Menus.swift */; };
+		CB88502DFAF5F36D7DED0F29 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D5629D0F5833B1B4D371F2 /* RootView.swift */; };
+		1743C65532A7DD3DB13DA9E9 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86CA2D73C6ABA8F66A42F33F /* Theme.swift */; };
+		F36E243861DA8EF68B782620 /* MatchRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA41BF42BBDA5E58F7CA5C2 /* MatchRenderer.swift */; };
+		2A3044407FCFA5414250C947 /* ToneEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED373DD386B70A727FBAC6B /* ToneEngine.swift */; };
+		AF9C7C735D844743B6724937 /* ProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671BB091E5EDE2B30A31944A /* ProfileStore.swift */; };
+		222F0DBFFE5EB23DCD3FD16F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5B04B2273026590A440D27C9 /* Assets.xcassets */; };
+		1ABB0BD182343F4D3D34C97F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1D0D1BEDF1A3D6E5DD573FEF /* Localizable.xcstrings */; };
+		ECEEA0346EA710E5EAA22643 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 28DDF1AF7DBB75E111EE13BE /* PrivacyInfo.xcprivacy */; };
+		5F4C0158DC37F7425F47E939 /* LumveroCore in Frameworks */ = {isa = PBXBuildFile; productRef = F6C433ACAC2A27CC06A06258 /* LumveroCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7D1043473D55BFA90E8530D3 /* LumveroStrike.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LumveroStrike.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1507F021100E808DBE2FAA00 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5B04B2273026590A440D27C9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1D0D1BEDF1A3D6E5DD573FEF /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		28DDF1AF7DBB75E111EE13BE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2B3985BEF3B3DB667D9BB00E /* LumveroStrikeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumveroStrikeApp.swift; sourceTree = "<group>"; };
+		740671FB770123DEC4385B4D /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		88D2AE0851F11A90EAC4E694 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		00A6F21ECA4A682CDFB494AB /* MatchScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchScreen.swift; sourceTree = "<group>"; };
+		26EE15913F56897937906F92 /* Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Menus.swift; sourceTree = "<group>"; };
+		C0D5629D0F5833B1B4D371F2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		86CA2D73C6ABA8F66A42F33F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		ABA41BF42BBDA5E58F7CA5C2 /* MatchRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchRenderer.swift; sourceTree = "<group>"; };
+		FED373DD386B70A727FBAC6B /* ToneEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneEngine.swift; sourceTree = "<group>"; };
+		671BB091E5EDE2B30A31944A /* ProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStore.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CEF439E78636CDAB99CD2923 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F4C0158DC37F7425F47E939 /* LumveroCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				2B3985BEF3B3DB667D9BB00E /* LumveroStrikeApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C0E2252AFA1180F1B1FAB825 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				740671FB770123DEC4385B4D /* Controls.swift */,
+				88D2AE0851F11A90EAC4E694 /* HomeView.swift */,
+				00A6F21ECA4A682CDFB494AB /* MatchScreen.swift */,
+				26EE15913F56897937906F92 /* Menus.swift */,
+				C0D5629D0F5833B1B4D371F2 /* RootView.swift */,
+				86CA2D73C6ABA8F66A42F33F /* Theme.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		95933E6DC54CB2570008C562 /* Render */ = {
+			isa = PBXGroup;
+			children = (
+				ABA41BF42BBDA5E58F7CA5C2 /* MatchRenderer.swift */,
+			);
+			path = Render;
+			sourceTree = "<group>";
+		};
+		B004BFC2FCDED9668B2721B3 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				FED373DD386B70A727FBAC6B /* ToneEngine.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		6535E22FD64924580060AA5F /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				671BB091E5EDE2B30A31944A /* ProfileStore.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		A024F06580C79B7582C3806A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5B04B2273026590A440D27C9 /* Assets.xcassets */,
+				1D0D1BEDF1A3D6E5DD573FEF /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		00C45FD35CB0F9C5F764F070 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7D1043473D55BFA90E8530D3 /* LumveroStrike.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ADCF10F76EBF2A74473E9DC4 = {
+			isa = PBXGroup;
+			children = (
+				1C48CE29E4E135EE62951B22 /* App */,
+				C0E2252AFA1180F1B1FAB825 /* UI */,
+				95933E6DC54CB2570008C562 /* Render */,
+				B004BFC2FCDED9668B2721B3 /* Audio */,
+				6535E22FD64924580060AA5F /* Data */,
+				A024F06580C79B7582C3806A /* Resources */,
+				1507F021100E808DBE2FAA00 /* Info.plist */,
+				28DDF1AF7DBB75E111EE13BE /* PrivacyInfo.xcprivacy */,
+				00C45FD35CB0F9C5F764F070 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0E8A3AD980EC179856012B7E /* LumveroStrike */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A9E9CC7FD8A11C1C7521DE81 /* Build configuration list for PBXNativeTarget "LumveroStrike" */;
+			buildPhases = (
+				BCE16DD0260827ECF338C787 /* Sources */,
+				CEF439E78636CDAB99CD2923 /* Frameworks */,
+				0189424A5A60FED329FA868E /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = LumveroStrike;
+			packageProductDependencies = (
+				F6C433ACAC2A27CC06A06258 /* LumveroCore */,
+			);
+			productName = LumveroStrike;
+			productReference = 7D1043473D55BFA90E8530D3 /* LumveroStrike.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = 7E61EF7FC0C4341588ADCC3C /* Build configuration list for PBXProject "LumveroStrike" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				de,
+				en,
+				Base,
+			);
+			mainGroup = ADCF10F76EBF2A74473E9DC4;
+			packageReferences = (
+				61B2F12C628D591DF2311512 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = 00C45FD35CB0F9C5F764F070 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E8A3AD980EC179856012B7E /* LumveroStrike */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0189424A5A60FED329FA868E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				222F0DBFFE5EB23DCD3FD16F /* Assets.xcassets in Resources */,
+				1ABB0BD182343F4D3D34C97F /* Localizable.xcstrings in Resources */,
+				ECEEA0346EA710E5EAA22643 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BCE16DD0260827ECF338C787 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E3B7B43BA632A57C4A95ADD /* LumveroStrikeApp.swift in Sources */,
+				4257BC3A2597BCFE18200503 /* Controls.swift in Sources */,
+				EB7879568E9B5B57FE11F972 /* HomeView.swift in Sources */,
+				3DFEF1E4525F41C443A5F7DF /* MatchScreen.swift in Sources */,
+				403D9FE2475F8ED9677CECD9 /* Menus.swift in Sources */,
+				CB88502DFAF5F36D7DED0F29 /* RootView.swift in Sources */,
+				1743C65532A7DD3DB13DA9E9 /* Theme.swift in Sources */,
+				F36E243861DA8EF68B782620 /* MatchRenderer.swift in Sources */,
+				2A3044407FCFA5414250C947 /* ToneEngine.swift in Sources */,
+				AF9C7C735D844743B6724937 /* ProfileStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		D12772897512186D2E48FB41 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		02473ED4C4B763839C82D36E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		B23512FE54BC700778A73C9E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = private.lumvero.strike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5D250575B69FE7F8BDA1DE29 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = private.lumvero.strike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7E61EF7FC0C4341588ADCC3C /* Build configuration list for PBXProject "LumveroStrike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D12772897512186D2E48FB41 /* Debug */,
+				02473ED4C4B763839C82D36E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A9E9CC7FD8A11C1C7521DE81 /* Build configuration list for PBXNativeTarget "LumveroStrike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B23512FE54BC700778A73C9E /* Debug */,
+				5D250575B69FE7F8BDA1DE29 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		61B2F12C628D591DF2311512 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F6C433ACAC2A27CC06A06258 /* LumveroCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 61B2F12C628D591DF2311512 /* XCLocalSwiftPackageReference "." */;
+			productName = LumveroCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}
