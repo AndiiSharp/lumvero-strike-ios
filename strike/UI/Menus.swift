@@ -165,25 +165,25 @@ private struct Menu<Content: View>: View {
 }
 
 extension LoadoutView {
-    private func menu<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func menu<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         Menu(title: title, back: back, content: content)
     }
 }
 
 extension ProfileView {
-    private func menu<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func menu<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         Menu(title: title, back: back, content: content)
     }
 }
 
 extension SettingsView {
-    private func menu<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func menu<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         Menu(title: title, back: back, content: content)
     }
 }
 
 extension AboutView {
-    private func menu<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func menu<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         Menu(title: title, back: back, content: content)
     }
 }
