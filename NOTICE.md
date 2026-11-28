@@ -33,6 +33,17 @@ MIT and ZLIB would allow a careful file port. None was taken, so those notice ob
 
 No asset, string, number, recoil table, spread table, or map layout from Call of Duty, Counter-Strike, Standoff, or Critical Ops is in this repo. Those names do not appear in the app UI. Calibers and weapon classes (5.56, 9x19, SMG, DMR) are mentioned on the About screen only.
 
+## Presentation assets added for the Android and iOS shells
+
+The simulation stays original. These files are presentation only.
+
+| Item | License | Source |
+| --- | --- | --- |
+| `blaster.glb`, `blaster-repeater.glb` (shipped as `blaster.lmv`, `repeater.lmv`) and `colormap.png` | CC0, as stated in the kit README ("3D Models (CC0 licensed)") | https://github.com/KenneyNL/Starter-Kit-FPS `models/` |
+| `sounds/blaster.ogg`, `blaster_repeater.ogg`, `enemy_hurt.ogg`, `enemy_destroy.ogg`, `walking.ogg`, `weapon_change.ogg` converted to wav | CC0, same Kenney kit | https://github.com/KenneyNL/Starter-Kit-FPS `sounds/` |
+
+The kit's `LICENSE.md` is MIT and covers the Godot project code. That code is not compiled into Lumvero Strike. The bundled font is SIL OFL and is not shipped. Wall, floor, crate, cloth, skin, and sky textures under `android/app/src/main/assets/tex/` are original images generated for this project. Soldier silhouettes and the iOS viewmodel are original box assemblies, not a commercial character.
+
 ## Runtime
 
 The app makes no network call, loads no ad or analytics SDK, and does not use Game Center or App Tracking Transparency.

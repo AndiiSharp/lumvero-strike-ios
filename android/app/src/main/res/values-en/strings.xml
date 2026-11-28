@@ -21,6 +21,11 @@
     <string name="control_stick">Move</string>
     <string name="control_look">Look</string>
     <string name="control_fire">Fire</string>
+    <string name="btn_ads">Aim</string>
+    <string name="btn_crouch">Duck</string>
+    <string name="btn_use">Use</string>
+    <string name="btn_reload">Load</string>
+    <string name="btn_fire">Fire</string>
     <string name="control_crouch">Crouch</string>
     <string name="control_ads">Aim</string>
     <string name="control_reload">Reload</string>
@@ -44,6 +49,10 @@
     <string name="settings_aim">Aim assist</string>
     <string name="settings_curve">Curve</string>
     <string name="settings_palette">Palette</string>
+    <string name="settings_graphics">Graphics</string>
+    <string name="graphics_low">Low</string>
+    <string name="graphics_medium">Medium</string>
+    <string name="graphics_high">High</string>
     <string name="curve_linear">Linear</string>
     <string name="curve_mild">Mild</string>
     <string name="curve_strong">Strong</string>

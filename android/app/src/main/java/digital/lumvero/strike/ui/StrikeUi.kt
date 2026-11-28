@@ -23,7 +23,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import digital.lumvero.strike.Frame
@@ -243,6 +249,14 @@ fun SettingsScreen(profile: ProfileSnapshot, back: () -> Unit, edit: (ProfileSna
                 }
             }
         }
+        Text(stringResource(R.string.settings_graphics), color = Bone)
+        FlowChips {
+            listOf("low" to R.string.graphics_low, "medium" to R.string.graphics_medium, "high" to R.string.graphics_high).forEach { (id, label) ->
+                Mini(stringResource(label), settings.graphics == id) {
+                    edit(profile.copy(settings = settings.copy(graphics = id)))
+                }
+            }
+        }
         Text(stringResource(R.string.settings_palette), color = Bone)
         FlowChips {
             listOf(
@@ -322,7 +336,7 @@ fun MatchScreen(
                 GLSurfaceView(ctx).apply {
                     setEGLContextFactory(WorldRenderer.contextFactory())
                     setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                    setRenderer(WorldRenderer(session))
+                    setRenderer(WorldRenderer(session, ctx.applicationContext))
                     renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 }
             },
@@ -331,28 +345,125 @@ fun MatchScreen(
                 session.paused = true
             }
         )
-        Crosshair()
-        Column(Modifier.fillMaxSize().padding(8.dp)) {
-            Hud(frame, tutorial, { session.skipTutorial() }) { back(session) }
-            Spacer(Modifier.weight(1f))
-            if (frame.phase == Phase.INTERMISSION) {
-                FlowChips {
-                    UnlockTable.primaries(profile.xp).forEach { id ->
-                        Mini(weaponName(id), frame.weapon == id) { session.choosePrimary(id) }
-                    }
+        Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                var last = down.position
+                drag(down.id) { change ->
+                    val dx = change.position.x - last.x
+                    val dy = change.position.y - last.y
+                    last = change.position
+                    val lean = if (abs(dx) > abs(dy) && abs(dx) < 18f) (dx * 28f).toInt() else 0
+                    session.addLook((dx * 7.2f).toInt(), (-dy * 7.2f).toInt(), lean)
+                    change.consume()
                 }
             }
-            val callout = frame.callout
-            if (profile.settings.subtitles && callout != null) {
-                Text(calloutName(callout), color = Bone, modifier = Modifier.padding(bottom = 4.dp))
+        })
+        Crosshair()
+        MatchChrome(frame, tutorial, profile, session) { back(session) }
+    }
+}
+
+@Composable
+private fun MatchChrome(
+    frame: Frame,
+    tutorial: Boolean,
+    profile: ProfileSnapshot,
+    session: MatchSession,
+    back: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp)) {
+        Row(
+            Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("${frame.scoreNord}", color = Cold, fontWeight = FontWeight.Bold)
+            Text("   ${clock(frame.phase, frame.phaseTick)}   ", color = Bone)
+            Text("${frame.scoreSud}", color = Hazard, fontWeight = FontWeight.Bold)
+            if (frame.wave > 0) Text("  ${stringResource(R.string.match_wave)} ${frame.wave}", color = Bone)
+        }
+        Text(
+            stringResource(R.string.common_back),
+            color = Bone,
+            modifier = Modifier.align(Alignment.TopStart).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(10.dp).pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    back()
+                }
             }
-            Controls(profile.settings.leftHand, frame, session)
+        )
+        Column(Modifier.align(Alignment.TopEnd)) {
+            frame.feed.forEach { line ->
+                Text(line, color = Bone, modifier = Modifier.padding(bottom = 2.dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp))
+            }
+        }
+        if (frame.ended) Text(stringResource(R.string.match_end), color = Hazard, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+        if (tutorial && !frame.tutorialDone) {
+            Column(Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) {
+                Text(stringResource(R.string.tutorial_hint), color = Bone)
+                Link(R.string.tutorial_skip) { session.skipTutorial() }
+            }
+        }
+        val callout = frame.callout
+        if (profile.settings.subtitles && callout != null) {
+            Text(calloutName(callout), color = Bone, modifier = Modifier.align(Alignment.Center).padding(top = 80.dp))
+        }
+        Text("${frame.health}", color = Bone, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 130.dp, bottom = 18.dp))
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${frame.ammo}", color = Bone, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Mini(weaponName(frame.weapon), false) { session.setSlot((frame.slot + 1) % 6) }
+        }
+        Joystick(Modifier.align(if (profile.settings.leftHand) Alignment.BottomEnd else Alignment.BottomStart)) { x, y -> session.setMove(x, y) }
+        Column(
+            Modifier.align(if (profile.settings.leftHand) Alignment.BottomStart else Alignment.BottomEnd),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            RoundHold(stringResource(R.string.btn_ads)) { session.setHeld(ads = it) }
+            RoundHold(stringResource(R.string.btn_crouch)) { session.setHeld(crouch = it) }
+            RoundHold(stringResource(R.string.btn_use)) { session.setHeld(use = it) }
+            RoundHold(stringResource(R.string.btn_reload)) { if (it) session.tapReload() }
+            RoundHold(stringResource(R.string.btn_fire), 76.dp) { session.setHeld(fire = it) }
         }
     }
 }
 
 @Composable
-private fun Hud(frame: Frame, tutorial: Boolean, skip: () -> Unit, back: () -> Unit) {
+private fun Joystick(modifier: Modifier, onChange: (Int, Int) -> Unit) {
+    Box(
+        modifier.size(112.dp).background(Color.Black.copy(alpha = 0.28f), CircleShape).border(2.dp, Bone.copy(alpha = 0.6f), CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val origin = down.position
+                    drag(down.id) { change ->
+                        onChange(clampStick(change.position.x - origin.x), clampStick(origin.y - change.position.y))
+                        change.consume()
+                    }
+                    onChange(0, 0)
+                }
+            }
+    )
+}
+
+@Composable
+private fun RoundHold(label: String, diameter: androidx.compose.ui.unit.Dp = 50.dp, onHold: (Boolean) -> Unit) {
+    Box(
+        Modifier.size(diameter).background(Color.Black.copy(alpha = 0.4f), CircleShape).border(1.5.dp, Bone.copy(alpha = 0.85f), CircleShape)
+            .pointerInput(label) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    onHold(true)
+                    drag(down.id) { it.consume() }
+                    onHold(false)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) { Text(label, color = Bone, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 2) }
+}
+
+@Composable
+private fun HudRetired(frame: Frame, tutorial: Boolean, skip: () -> Unit, back: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Link(R.string.common_back, back)
         Text(phaseName(frame.phase) + "  " + clock(frame.phase, frame.phaseTick), color = Bone)

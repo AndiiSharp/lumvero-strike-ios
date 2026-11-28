@@ -1,9 +1,11 @@
 package digital.lumvero.strike.render
 
+import android.content.Context
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.util.Log
+import digital.lumvero.strike.DrawActor
 import digital.lumvero.strike.DrawState
 import digital.lumvero.strike.MatchSession
 import digital.lumvero.strike.core.gen.PropBox
@@ -11,11 +13,15 @@ import digital.lumvero.strike.core.weapons.CamoId
 import digital.lumvero.strike.core.weapons.HordeKind
 import digital.lumvero.strike.core.weapons.PaletteId
 import digital.lumvero.strike.core.weapons.PaletteTable
+import digital.lumvero.strike.core.weapons.PropRole
 import digital.lumvero.strike.core.weapons.Team
 import digital.lumvero.strike.core.weapons.Tuning
+import digital.lumvero.strike.core.weapons.WeaponClass
+import digital.lumvero.strike.core.weapons.WeaponTable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.nio.ShortBuffer
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLContext
@@ -25,245 +31,508 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Unlit flat boxes. OpenGL ES 3 is requested; the same shader source falls
- * back to ES 2 if the driver only offers that.
- * [ASSUMPTION] Anlehnen shifts the camera by up to 280 mm. The capsule origin
- * stays on the Swift motor when lean is zero, which is every golden tick.
+ * Lit, textured arena. World textures are original. Weapon meshes and gunshot
+ * samples are Kenney CC0 (see NOTICE). The sim is not touched from here.
+ * [ASSUMPTION] Graphics quality "low" drops blob shadows and lamps. "high" keeps them.
  */
-class WorldRenderer(private val session: MatchSession) : GLSurfaceView.Renderer {
+class WorldRenderer(
+    private val session: MatchSession,
+    private val context: Context
+) : GLSurfaceView.Renderer {
     private var program = 0
     private var mvpLoc = 0
-    private val world = Mesh()
-    private val actors = Mesh()
+    private var modelLoc = 0
+    private var tintLoc = 0
+    private var emitLoc = 0
+    private var alphaLoc = 0
+    private var texLoc = 0
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
+    private val model = FloatArray(16)
     private val mvp = FloatArray(16)
+    private val ident = FloatArray(16)
     private var doorKey = "\u0000"
-    private var es3 = true
+    private var lastFov = -1f
+    private val floors = StreamMesh()
+    private val walls = StreamMesh()
+    private val crates = StreamMesh()
+    private val metals = StreamMesh()
+    private val lamps = StreamMesh()
+    private val skyMesh = StreamMesh()
+    private val dynamic = StreamMesh()
+    private val gun = IndexedMesh()
+    private val pistol = IndexedMesh()
+    private var wall = 0
+    private var floor = 0
+    private var crate = 0
+    private var metal = 0
+    private var sky = 0
+    private var cloth = 0
+    private var skin = 0
+    private var colormap = 0
+    private val walk = FloatArray(32)
+    private var recoil = 0f
+    private var flash = 0f
+    private var sparkLife = 0f
+    private var spark = FloatArray(3)
+    private var seenShot = -1
+    private var clock = 0f
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val version = GLES20.glGetString(GLES20.GL_VERSION) ?: ""
-        es3 = version.contains("OpenGL ES 3")
-        program = buildProgram(es3)
+        program = buildProgram(version.contains("OpenGL ES 3"))
         mvpLoc = GLES20.glGetUniformLocation(program, "uMvp")
-        GLES20.glClearColor(16f / 255f, 17f / 255f, 20f / 255f, 1f)
+        modelLoc = GLES20.glGetUniformLocation(program, "uModel")
+        tintLoc = GLES20.glGetUniformLocation(program, "uTint")
+        emitLoc = GLES20.glGetUniformLocation(program, "uEmit")
+        alphaLoc = GLES20.glGetUniformLocation(program, "uAlpha")
+        texLoc = GLES20.glGetUniformLocation(program, "uTex")
+        Matrix.setIdentityM(ident, 0)
+        GLES20.glClearColor(0.28f, 0.34f, 0.40f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
-        world.create()
-        actors.create()
-        doorKey = ""
+        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create(); skyMesh.create()
+        dynamic.create()
+        wall = loadTex("tex/wall.png")
+        floor = loadTex("tex/floor.png")
+        crate = loadTex("tex/crate.png")
+        metal = loadTex("tex/metal.png")
+        sky = loadTex("tex/sky.png")
+        cloth = loadTex("tex/cloth.png")
+        skin = loadTex("tex/skin.png")
+        colormap = loadTex("models/colormap.png")
+        gun.load(readAsset("models/repeater.lmv"))
+        pistol.load(readAsset("models/blaster.lmv"))
+        doorKey = "\u0000"
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height.coerceAtLeast(1))
-        val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(proj, 0, session.settings.fov.toFloat(), aspect, 0.05f, 80f)
+        lastFov = -1f
     }
 
     override fun onDrawFrame(gl: GL10?) {
         session.onFrameTime(System.nanoTime())
         val draw = session.drawState()
+        clock += 0.016f
+        if (draw.shotSerial != seenShot) {
+            seenShot = draw.shotSerial
+            recoil = 1f
+            flash = 1f
+            if (draw.spark != null) {
+                spark = draw.spark
+                sparkLife = 1f
+            }
+        }
+        recoil *= 0.84f
+        flash *= 0.72f
+        sparkLife *= 0.9f
+        val aspect = aspect()
         if (draw.fov.toFloat() != lastFov) {
             lastFov = draw.fov.toFloat()
-            val viewport = IntArray(4)
-            GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, viewport, 0)
-            val aspect = viewport[2].toFloat() / viewport[3].coerceAtLeast(1).toFloat()
-            Matrix.perspectiveM(proj, 0, lastFov, aspect, 0.05f, 80f)
+            Matrix.perspectiveM(proj, 0, lastFov, aspect, 0.06f, 90f)
         }
         val doors = draw.openDoors.joinToString(",")
         if (doors != doorKey) {
             doorKey = doors
-            rebuildWorld(draw.openDoors)
+            rebuildWorld(draw)
         }
-        rebuildActors(draw)
         camera(draw)
-        actors.upload()
+        Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
-        Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
         GLES20.glUseProgram(program)
-        GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0)
-        world.draw()
-        actors.draw()
+        GLES20.glUniform1i(texLoc, 0)
+        drawSky()
+        tint(1f, 1f, 1f, 0f, 1f)
+        bind(floor); floors.draw(mvpLoc, modelLoc, mvp, ident)
+        bind(wall); walls.draw(mvpLoc, modelLoc, mvp, ident)
+        bind(crate); crates.draw(mvpLoc, modelLoc, mvp, ident)
+        bind(metal); metals.draw(mvpLoc, modelLoc, mvp, ident)
+        if (draw.quality != "low") {
+            tint(1f, 0.62f, 0.28f, 1.4f, 1f)
+            bind(metal); lamps.draw(mvpLoc, modelLoc, mvp, ident)
+            tint(1f, 1f, 1f, 0f, 1f)
+        }
+        drawActors(draw)
+        drawWeapon(draw, aspect)
     }
 
-    private var lastFov = 78f
+    private fun drawSky() {
+        if (skyMesh.tris == 0) {
+            skyMesh.box(-48f, -4f, -48f, 48f, 32f, 48f, 0.03f)
+            skyMesh.upload()
+        }
+        bind(sky)
+        tint(1f, 1f, 1f, 1f, 1f)
+        GLES20.glDepthMask(false)
+        skyMesh.draw(mvpLoc, modelLoc, mvp, ident)
+        GLES20.glDepthMask(true)
+    }
+
+    private fun drawWeapon(draw: DrawState, aspect: Float) {
+        val eye = draw.actors.getOrNull(0) ?: return
+        if (!eye.alive) return
+        val klass = WeaponTable.stats(digital.lumvero.strike.core.weapons.WeaponId.from(draw.weaponRaw)).klass
+        val mesh = if (klass == WeaponClass.PISTOL || klass == WeaponClass.KNIFE) pistol else gun
+        if (mesh.count == 0) return
+        GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        val vmProj = FloatArray(16)
+        val vmView = FloatArray(16)
+        val vmModel = FloatArray(16)
+        val vmMvp = FloatArray(16)
+        Matrix.perspectiveM(vmProj, 0, 42f, aspect, 0.02f, 8f)
+        Matrix.setLookAtM(vmView, 0, 0f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
+        val kick = recoil
+        val sway = if (draw.reduced) 0f else sin(clock * 2.2f) * 0.008f
+        Matrix.setIdentityM(vmModel, 0)
+        Matrix.translateM(vmModel, 0, 0.16f + sway, -0.18f - kick * 0.03f, -0.42f + kick * 0.05f)
+        Matrix.rotateM(vmModel, 0, -8f - kick * 14f, 1f, 0f, 0f)
+        Matrix.rotateM(vmModel, 0, 180f, 0f, 1f, 0f)
+        val scale = if (klass == WeaponClass.PISTOL) 0.22f else 0.26f
+        Matrix.scaleM(vmModel, 0, scale, scale, scale)
+        val tmp = FloatArray(16)
+        Matrix.multiplyMM(tmp, 0, vmView, 0, vmModel, 0)
+        Matrix.multiplyMM(vmMvp, 0, vmProj, 0, tmp, 0)
+        val camo = when (draw.camo) {
+            CamoId.FROST -> floatArrayOf(0.75f, 0.85f, 1f)
+            CamoId.EMBER -> floatArrayOf(1f, 0.72f, 0.45f)
+            CamoId.HAZARD -> floatArrayOf(1f, 0.62f, 0.35f)
+            CamoId.BONE -> floatArrayOf(0.95f, 0.93f, 0.88f)
+        }
+        bind(colormap)
+        tint(camo[0], camo[1], camo[2], 0f, 1f)
+        mesh.draw(mvpLoc, modelLoc, vmMvp, vmModel)
+        if (flash > 0.15f) {
+            dynamic.clear()
+            dynamic.box(0.12f, -0.16f, -0.78f, 0.22f, -0.08f, -0.62f, 1f)
+            dynamic.upload()
+            tint(1f, 0.85f, 0.45f, 2.5f * flash, 1f)
+            bind(metal)
+            dynamic.draw(mvpLoc, modelLoc, vmMvp, ident)
+        }
+    }
+
+    private fun rebuildWorld(draw: DrawState) {
+        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear()
+        for (prop in session.sim.map.props) {
+            if (prop.doorCell >= 0 && draw.openDoors.contains(prop.doorCell)) continue
+            val mesh = when (prop.role) {
+                PropRole.FLOOR, PropRole.RAMP -> if (prop.minZ > 1500) metals else floors
+                PropRole.WALL -> walls
+                PropRole.DOOR -> metals
+                PropRole.CRATE, PropRole.LOW, PropRole.PILASTER -> crates
+            }
+            mesh.boxMm(prop)
+        }
+        if (draw.quality != "low") {
+            val map = session.sim.map
+            for (index in map.cells.indices) {
+                if (!map.cells[index].walkable || index % 9 != 0) continue
+                val col = index % map.width
+                val row = index / map.width
+                val x = col * 2f + 0.2f
+                val z = row * 2f + 0.2f
+                lamps.box(x, 2.35f, z, x + 0.16f, 2.55f, z + 0.16f, 1f)
+            }
+        }
+        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload()
+    }
+
+    private fun drawActors(draw: DrawState) {
+        val palette = PaletteId.from(session.settings.palette)
+        val nord = PaletteTable.nord(palette)
+        val sued = PaletteTable.sued(palette)
+        val shadows = draw.quality != "low"
+        for (index in draw.actors.indices) {
+            val actor = draw.actors[index]
+            if (actor.human && actor.alive) continue
+            val moving = index < lastPos.size && distance(lastPos[index], actor) > 0.012f
+            if (index < walk.size) {
+                walk[index] = if (moving && actor.alive) walk[index] + 0.22f else walk[index] * 0.85f
+            }
+            val rgb = when {
+                actor.horde != null -> Triple(90, 130, 70)
+                actor.team == Team.NORDLICHT -> Triple(nord.r, nord.g, nord.b)
+                else -> Triple(sued.r, sued.g, sued.b)
+            }
+            dynamic.clear()
+            if (shadows && actor.alive) {
+                val y = actor.feet + 0.03f
+                dynamic.box(actor.x - 0.42f, y, actor.y - 0.3f, actor.x + 0.42f, y + 0.025f, actor.y + 0.3f, 1f)
+            }
+            soldier(actor, if (index < walk.size) walk[index] else 0f)
+            dynamic.upload()
+            bind(cloth)
+            tint(rgb.first / 255f, rgb.second / 255f, rgb.third / 255f, 0f, if (shadows && actor.alive) 1f else 1f)
+            dynamic.draw(mvpLoc, modelLoc, mvp, ident)
+        }
+        remember(draw.actors)
+        if (sparkLife > 0.25f) {
+            dynamic.clear()
+            dynamic.box(spark[0] - 0.06f, spark[1] - 0.04f, spark[2] - 0.06f, spark[0] + 0.06f, spark[1] + 0.12f, spark[2] + 0.06f, 1f)
+            dynamic.upload()
+            bind(metal)
+            tint(1f, 0.8f, 0.35f, 2f, 1f)
+            dynamic.draw(mvpLoc, modelLoc, mvp, ident)
+        }
+    }
+
+    private val lastPos = ArrayList<DrawActor>()
+
+    private fun remember(actors: List<DrawActor>) {
+        lastPos.clear()
+        lastPos.addAll(actors)
+    }
+
+    private fun distance(a: DrawActor, b: DrawActor): Float {
+        val dx = a.x - b.x
+        val dz = a.y - b.y
+        return kotlin.math.sqrt(dx * dx + dz * dz)
+    }
+
+    private fun soldier(actor: DrawActor, phase: Float) {
+        val yaw = Math.toRadians(actor.yaw.toDouble())
+        val fx = cos(yaw).toFloat()
+        val fz = sin(yaw).toFloat()
+        val rx = -fz
+        val rz = fx
+        val baseY = if (actor.alive) actor.feet else actor.feet + 0.2f
+        val stand = if (actor.crouch || !actor.alive) 0.62f else 1f
+        val swing = if (actor.alive) sin(phase) else 0f
+        fun put(lx: Float, ly: Float, lz: Float, sx: Float, sy: Float, sz: Float, uScale: Float) {
+            val ox = actor.x + rx * lx + fx * lz
+            val oy = baseY + ly * stand
+            val oz = actor.y + rz * lx + fz * lz
+            val hx = sx
+            val hy = sy * stand
+            val hz = sz
+            // axis-aligned in world after yaw: approximate by expanding along right/forward
+            val minX = ox - kotlin.math.abs(rx) * hx - kotlin.math.abs(fx) * hz
+            val maxX = ox + kotlin.math.abs(rx) * hx + kotlin.math.abs(fx) * hz
+            val minZ = oz - kotlin.math.abs(rz) * hx - kotlin.math.abs(fz) * hz
+            val maxZ = oz + kotlin.math.abs(rz) * hx + kotlin.math.abs(fz) * hz
+            dynamic.box(minX, oy - hy, minZ, maxX, oy + hy, maxZ, uScale)
+        }
+        if (!actor.alive) {
+            put(0f, 0.15f, 0.35f, 0.22f, 0.12f, 0.7f, 1f)
+            return
+        }
+        val leg = swing * 0.16f
+        put(-0.09f, 0.42f, leg, 0.07f, 0.42f, 0.07f, 1f)
+        put(0.09f, 0.42f, -leg, 0.07f, 0.42f, 0.07f, 1f)
+        put(0f, 0.98f, 0f, 0.2f, 0.28f, 0.12f, 1f)
+        put(0f, 1.32f, 0.02f, 0.11f, 0.12f, 0.11f, 0.5f)
+        // helmet
+        val helm = if (actor.team == Team.NORDLICHT) 0.13f else 0.15f
+        put(0f, 1.46f, 0f, helm, 0.08f, helm, 1f)
+        // eyes
+        put(0.05f, 1.34f, 0.1f, 0.02f, 0.015f, 0.01f, 0.2f)
+        put(-0.05f, 1.34f, 0.1f, 0.02f, 0.015f, 0.01f, 0.2f)
+        // arms
+        put(-0.28f, 1.05f, swing * 0.08f, 0.06f, 0.22f, 0.06f, 1f)
+        put(0.28f, 1.02f, 0.12f, 0.06f, 0.2f, 0.06f, 1f)
+        // rifle
+        put(0.16f, 1.05f, 0.28f, 0.04f, 0.04f, 0.28f, 0.4f)
+        put(0f, 1.05f, 0.13f, 0.1f, 0.08f, 0.03f, 1f)
+    }
 
     private fun camera(draw: DrawState) {
         val eye = draw.actors.getOrNull(draw.eyeActor)
         val yawDeg = eye?.yaw ?: 0f
-        val pitchDeg = ((eye?.let { sessionPitch(draw) } ?: 0) / 65536f) * 360f
+        val pitchDeg = (draw.pitch / 65536f) * 360f
         val yaw = Math.toRadians(yawDeg.toDouble())
         val pitch = Math.toRadians(pitchDeg.toDouble())
-        val cosP = cos(pitch)
-        var fx = (cos(yaw) * cosP).toFloat()
-        var fz = sin(pitch).toFloat()
-        var fy = (sin(yaw) * cosP).toFloat()
-        if (!draw.reduced && eye != null) {
-            val sway = (kotlin.math.abs(eye.lean) / 1000f).coerceAtMost(1f) * 0.02f
-            fx += sway
-        }
+        val cosP = cos(pitch).toFloat()
+        val fx = cos(yaw).toFloat() * cosP
+        val fy = sin(yaw).toFloat() * cosP
+        val fz = sin(pitch).toFloat()
         val lean = ((eye?.lean ?: 0) / 1000f).coerceIn(-1f, 1f) * 0.28f
         val rx = -sin(yaw).toFloat()
-        val ry = cos(yaw).toFloat()
+        val rz = cos(yaw).toFloat()
         val ex = (eye?.x ?: 2f) + rx * lean
-        val ez = (eye?.y ?: 2f) + ry * lean
+        val ez = (eye?.y ?: 2f) + rz * lean
         val stand = if (eye?.crouch == true) Tuning.crouchEye else Tuning.standEye
-        val ey = (eye?.feet ?: 0f) + stand / 1000f + if (eye?.alive == false) 1.1f else 0f
+        val ey = (eye?.feet ?: 0f) + stand / 1000f + if (eye?.alive == false) 0.9f else 0f
         Matrix.setLookAtM(view, 0, ex, ey, ez, ex + fx, ey + fz, ez + fy, 0f, 1f, 0f)
-        weaponBox(ex, ey, ez, fx, fy, fz, rx, ry, draw.camo)
     }
 
-    private fun sessionPitch(draw: DrawState): Int = draw.pitch
-
-    private fun weaponBox(
-        ex: Float, ey: Float, ez: Float,
-        fx: Float, fy: Float, fz: Float,
-        rx: Float, ry: Float,
-        camo: CamoId
-    ) {
-        val ox = ex + fx * 0.55f + rx * 0.16f
-        val oy = ey + fz * 0.55f - 0.22f
-        val oz = ez + fy * 0.55f + ry * 0.16f
-        val color = when (camo) {
-            CamoId.FROST -> PaletteTable.cold
-            CamoId.EMBER, CamoId.HAZARD -> PaletteTable.hazard
-            CamoId.BONE -> PaletteTable.bone
-        }
-        actors.box(ox - 0.03f, oy - 0.04f, oz - 0.03f, ox + 0.05f, oy + 0.04f, oz + 0.28f, color.r, color.g, color.b)
+    private fun aspect(): Float {
+        val viewport = IntArray(4)
+        GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, viewport, 0)
+        return viewport[2].toFloat() / viewport[3].coerceAtLeast(1).toFloat()
     }
 
-    private fun rebuildWorld(open: Set<Int>) {
-        world.clear()
-        for (prop in session.sim.map.props) {
-            if (prop.doorCell >= 0 && open.contains(prop.doorCell)) continue
-            val rgb = palette(prop.palette)
-            world.boxMm(prop, rgb[0], rgb[1], rgb[2])
-        }
-        world.upload()
+    private fun bind(tex: Int) {
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
     }
 
-    private fun rebuildActors(draw: DrawState) {
-        actors.clear()
-        val palette = PaletteId.from(session.settings.palette)
-        val nord = PaletteTable.nord(palette)
-        val sued = PaletteTable.sued(palette)
-        for (actor in draw.actors) {
-            if (!actor.alive || actor.human) continue
-            val height = if (actor.crouch) 1.1f else when (actor.horde) {
-                HordeKind.HUSCHER -> 0.7f
-                HordeKind.KLOPFER -> 1.5f
-                HordeKind.WAELZER -> 1.05f
-                null -> 1.6f
-            }
-            val wide = when (actor.horde) {
-                HordeKind.WAELZER -> 0.7f
-                HordeKind.HUSCHER -> 0.55f
-                else -> 0.42f
-            }
-            val deep = if (actor.team == Team.SUEDWALL && actor.horde == null) 0.42f else 0.34f
-            val cx = actor.x
-            val cz = actor.y
-            val y0 = actor.feet
-            val y1 = y0 + height
-            actors.box(cx - wide, y0, cz - deep, cx + wide, y1 + 0.08f, cz + deep, 8, 8, 10)
-            val color = if (actor.team == Team.NORDLICHT) nord else sued
-            actors.box(cx - wide * 0.92f, y0 + 0.02f, cz - deep * 0.92f, cx + wide * 0.92f, y1, cz + deep * 0.92f, color.r, color.g, color.b)
-            if (actor.horde == null && actor.team == Team.NORDLICHT) {
-                actors.box(cx - 0.05f, y1 * 0.65f, cz + deep, cx + 0.28f, y1 * 0.85f, cz + deep + 0.12f, color.r, color.g, color.b)
-            }
-            actors.box(cx - 0.34f, y0 + 0.02f, cz - 0.34f, cx + 0.34f, y0 + 0.05f, cz + 0.34f, 10, 10, 12)
-        }
+    private fun tint(r: Float, g: Float, b: Float, emit: Float, alpha: Float) {
+        GLES20.glUniform3f(tintLoc, r, g, b)
+        GLES20.glUniform1f(emitLoc, emit)
+        GLES20.glUniform1f(alphaLoc, alpha)
     }
 
-    private fun palette(index: Int): IntArray = when (index) {
-        0 -> intArrayOf(16, 17, 20)
-        2 -> intArrayOf(PaletteTable.hazard.r, PaletteTable.hazard.g, PaletteTable.hazard.b)
-        else -> intArrayOf(PaletteTable.bone.r, PaletteTable.bone.g, PaletteTable.bone.b)
+    private fun loadTex(path: String): Int {
+        val bmp = android.graphics.BitmapFactory.decodeStream(context.assets.open(path)) ?: return 0
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_REPEAT)
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        bmp.recycle()
+        return ids[0]
     }
 
-    private class Mesh {
-        private val floats = ArrayList<Float>(4096)
-        private var buffer: FloatBuffer = emptyBuffer()
+    private fun readAsset(path: String): ByteArray = context.assets.open(path).use { it.readBytes() }
+
+    private class StreamMesh {
+        private var data = FloatArray(8192)
+        private var countFloats = 0
         private var vbo = 0
-        private var count = 0
-
+        var tris = 0
+            private set
+        private var direct: FloatBuffer = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer()
         fun create() {
             val ids = IntArray(1)
             GLES20.glGenBuffers(1, ids, 0)
             vbo = ids[0]
         }
 
-        fun clear() {
-            floats.clear()
+        fun delete() {
+            if (vbo != 0) GLES20.glDeleteBuffers(1, intArrayOf(vbo), 0)
+            vbo = 0
         }
 
-        fun boxMm(prop: PropBox, r: Int, g: Int, b: Int) {
+        fun clear() { countFloats = 0 }
+
+        private fun add(v: Float) {
+            if (countFloats == data.size) data = data.copyOf(data.size * 2)
+            data[countFloats++] = v
+        }
+
+        fun box(minX: Float, minY: Float, minZ: Float, maxX: Float, maxY: Float, maxZ: Float, tile: Float) {
+            val s = tile.coerceAtLeast(0.05f)
+            quad(minX, maxY, minZ, minX / s, minZ / s, maxX, maxY, minZ, maxX / s, minZ / s, maxX, maxY, maxZ, maxX / s, maxZ / s, minX, maxY, maxZ, minX / s, maxZ / s, 0f, 1f, 0f)
+            quad(minX, minY, maxZ, minX / s, maxZ / s, maxX, minY, maxZ, maxX / s, maxZ / s, maxX, minY, minZ, maxX / s, minZ / s, minX, minY, minZ, minX / s, minZ / s, 0f, -1f, 0f)
+            quad(minX, minY, maxZ, minX / s, minY / s, maxX, minY, maxZ, maxX / s, minY / s, maxX, maxY, maxZ, maxX / s, maxY / s, minX, maxY, maxZ, minX / s, maxY / s, 0f, 0f, 1f)
+            quad(maxX, minY, minZ, maxX / s, minY / s, minX, minY, minZ, minX / s, minY / s, minX, maxY, minZ, minX / s, maxY / s, maxX, maxY, minZ, maxX / s, maxY / s, 0f, 0f, -1f)
+            quad(maxX, minY, maxZ, maxZ / s, minY / s, maxX, minY, minZ, minZ / s, minY / s, maxX, maxY, minZ, minZ / s, maxY / s, maxX, maxY, maxZ, maxZ / s, maxY / s, 1f, 0f, 0f)
+            quad(minX, minY, minZ, minZ / s, minY / s, minX, minY, maxZ, maxZ / s, minY / s, minX, maxY, maxZ, maxZ / s, maxY / s, minX, maxY, minZ, minZ / s, maxY / s, -1f, 0f, 0f)
+        }
+
+        fun boxMm(prop: PropBox) {
             box(
                 prop.minX / 1000f, prop.minZ / 1000f, prop.minY / 1000f,
                 prop.maxX / 1000f, prop.maxZ / 1000f, prop.maxY / 1000f,
-                r, g, b
+                2f
             )
         }
 
-        fun box(minX: Float, minY: Float, minZ: Float, maxX: Float, maxY: Float, maxZ: Float, r: Int, g: Int, b: Int) {
-            val rf = r / 255f
-            val gf = g / 255f
-            val bf = b / 255f
-            val p = arrayOf(
-                floatArrayOf(minX, minY, minZ),
-                floatArrayOf(maxX, minY, minZ),
-                floatArrayOf(maxX, maxY, minZ),
-                floatArrayOf(minX, maxY, minZ),
-                floatArrayOf(minX, minY, maxZ),
-                floatArrayOf(maxX, minY, maxZ),
-                floatArrayOf(maxX, maxY, maxZ),
-                floatArrayOf(minX, maxY, maxZ)
-            )
-            face(p[0], p[3], p[2], p[1], rf, gf, bf)
-            face(p[4], p[5], p[6], p[7], rf, gf, bf)
-            face(p[0], p[1], p[5], p[4], rf, gf, bf)
-            face(p[3], p[7], p[6], p[2], rf, gf, bf)
-            face(p[0], p[4], p[7], p[3], rf, gf, bf)
-            face(p[1], p[2], p[6], p[5], rf, gf, bf)
+        private fun quad(
+            x0: Float, y0: Float, z0: Float, u0: Float, v0: Float,
+            x1: Float, y1: Float, z1: Float, u1: Float, v1: Float,
+            x2: Float, y2: Float, z2: Float, u2: Float, v2: Float,
+            x3: Float, y3: Float, z3: Float, u3: Float, v3: Float,
+            nx: Float, ny: Float, nz: Float
+        ) {
+            vert(x0, y0, z0, nx, ny, nz, u0, v0)
+            vert(x1, y1, z1, nx, ny, nz, u1, v1)
+            vert(x2, y2, z2, nx, ny, nz, u2, v2)
+            vert(x0, y0, z0, nx, ny, nz, u0, v0)
+            vert(x2, y2, z2, nx, ny, nz, u2, v2)
+            vert(x3, y3, z3, nx, ny, nz, u3, v3)
         }
 
-        private fun face(a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, red: Float, green: Float, blue: Float) {
-            vert(a, red, green, blue); vert(b, red, green, blue); vert(c, red, green, blue)
-            vert(a, red, green, blue); vert(c, red, green, blue); vert(d, red, green, blue)
-        }
-
-        private fun vert(p: FloatArray, r: Float, g: Float, b: Float) {
-            floats.add(p[0]); floats.add(p[1]); floats.add(p[2]); floats.add(r); floats.add(g); floats.add(b)
+        private fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, u: Float, v: Float) {
+            add(x); add(y); add(z); add(nx); add(ny); add(nz); add(u); add(v)
         }
 
         fun upload() {
-            count = floats.size / 6
-            val bytes = floats.size * 4
-            val direct = ByteBuffer.allocateDirect(bytes.coerceAtLeast(4)).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            for (value in floats) direct.put(value)
+            tris = countFloats / 8
+            if (tris == 0) return
+            if (direct.capacity() < countFloats) {
+                direct = ByteBuffer.allocateDirect(countFloats * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            }
+            direct.clear()
+            direct.put(data, 0, countFloats)
             direct.position(0)
-            buffer = direct
+            direct.limit(countFloats)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, floats.size * 4, buffer, GLES20.GL_DYNAMIC_DRAW)
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, countFloats * 4, direct, GLES20.GL_DYNAMIC_DRAW)
+            direct.limit(direct.capacity())
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         }
 
-        fun draw() {
-            if (count == 0 || vbo == 0) return
+        fun draw(mvpLoc: Int, modelLoc: Int, mvp: FloatArray, model: FloatArray) {
+            if (tris == 0 || vbo == 0) return
+            GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0)
+            GLES20.glUniformMatrix4fv(modelLoc, 1, false, model, 0)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
             GLES20.glEnableVertexAttribArray(0)
-            GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 24, 0)
+            GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 32, 0)
             GLES20.glEnableVertexAttribArray(1)
-            GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 24, 12)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+            GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 32, 12)
+            GLES20.glEnableVertexAttribArray(2)
+            GLES20.glVertexAttribPointer(2, 2, GLES20.GL_FLOAT, false, 32, 24)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, tris)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         }
     }
 
-    companion object {
-        private const val TAG = "LumveroGL"
+    private class IndexedMesh {
+        var count = 0
+        private var vbo = 0
+        private var ibo = 0
 
+        fun load(bytes: ByteArray?) {
+            if (bytes == null || bytes.size < 12) return
+            if (bytes[0] != 'L'.code.toByte()) return
+            val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            bb.position(4)
+            val vc = bb.int
+            val ic = bb.int
+            val fb = ByteBuffer.allocateDirect(vc * 8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            for (i in 0 until vc * 8) fb.put(bb.float)
+            fb.position(0)
+            val sb = ByteBuffer.allocateDirect(ic * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+            for (i in 0 until ic) sb.put(bb.short)
+            sb.position(0)
+            val ids = IntArray(2)
+            GLES20.glGenBuffers(2, ids, 0)
+            vbo = ids[0]
+            ibo = ids[1]
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vc * 8 * 4, fb, GLES20.GL_STATIC_DRAW)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo)
+            GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, ic * 2, sb, GLES20.GL_STATIC_DRAW)
+            count = ic
+        }
+
+        fun draw(mvpLoc: Int, modelLoc: Int, mvp: FloatArray, model: FloatArray) {
+            if (count == 0) return
+            GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0)
+            GLES20.glUniformMatrix4fv(modelLoc, 1, false, model, 0)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+            GLES20.glEnableVertexAttribArray(0)
+            GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 32, 0)
+            GLES20.glEnableVertexAttribArray(1)
+            GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 32, 12)
+            GLES20.glEnableVertexAttribArray(2)
+            GLES20.glVertexAttribPointer(2, 2, GLES20.GL_FLOAT, false, 32, 24)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo)
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, count, GLES20.GL_UNSIGNED_SHORT, 0)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        }
+    }
+
+    companion object {
         fun contextFactory(): GLSurfaceView.EGLContextFactory = object : GLSurfaceView.EGLContextFactory {
             override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
                 val three = intArrayOf(0x3098, 3, EGL10.EGL_NONE)
@@ -279,21 +548,20 @@ class WorldRenderer(private val session: MatchSession) : GLSurfaceView.Renderer 
         }
 
         private fun buildProgram(es3: Boolean): Int {
-            val vert = if (es3) VERT_300 else VERT_100
-            val frag = if (es3) FRAG_300 else FRAG_100
-            val vs = compile(GLES20.GL_VERTEX_SHADER, vert)
-            val fs = compile(GLES20.GL_FRAGMENT_SHADER, frag)
+            val vs = compile(GLES20.GL_VERTEX_SHADER, if (es3) VERT_300 else VERT_100)
+            val fs = compile(GLES20.GL_FRAGMENT_SHADER, if (es3) FRAG_300 else FRAG_100)
             if (vs == 0 || fs == 0) return 0
             val program = GLES20.glCreateProgram()
             GLES20.glAttachShader(program, vs)
             GLES20.glAttachShader(program, fs)
             GLES20.glBindAttribLocation(program, 0, "aPos")
-            GLES20.glBindAttribLocation(program, 1, "aColor")
+            GLES20.glBindAttribLocation(program, 1, "aNrm")
+            GLES20.glBindAttribLocation(program, 2, "aUv")
             GLES20.glLinkProgram(program)
             val status = IntArray(1)
             GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0)
             if (status[0] == 0) {
-                Log.e(TAG, GLES20.glGetProgramInfoLog(program))
+                Log.e("LumveroGL", GLES20.glGetProgramInfoLog(program))
                 return 0
             }
             return program
@@ -306,7 +574,7 @@ class WorldRenderer(private val session: MatchSession) : GLSurfaceView.Renderer 
             val status = IntArray(1)
             GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
             if (status[0] == 0) {
-                Log.e(TAG, GLES20.glGetShaderInfoLog(shader))
+                Log.e("LumveroGL", GLES20.glGetShaderInfoLog(shader))
                 return 0
             }
             return shader
@@ -315,41 +583,88 @@ class WorldRenderer(private val session: MatchSession) : GLSurfaceView.Renderer 
         private val VERT_300 = """
             #version 300 es
             layout(location = 0) in vec3 aPos;
-            layout(location = 1) in vec3 aColor;
+            layout(location = 1) in vec3 aNrm;
+            layout(location = 2) in vec2 aUv;
             uniform mat4 uMvp;
-            out vec3 vColor;
+            uniform mat4 uModel;
+            out vec3 vN;
+            out vec2 vUv;
+            out float vDist;
             void main() {
-                gl_Position = uMvp * vec4(aPos, 1.0);
-                vColor = aColor;
+                vec4 world = uModel * vec4(aPos, 1.0);
+                vN = mat3(uModel) * aNrm;
+                vUv = aUv;
+                gl_Position = uMvp * world;
+                vDist = length(world.xyz);
             }
         """.trimIndent()
 
         private val FRAG_300 = """
             #version 300 es
             precision mediump float;
-            in vec3 vColor;
+            uniform sampler2D uTex;
+            uniform vec3 uTint;
+            uniform float uEmit;
+            uniform float uAlpha;
+            in vec3 vN;
+            in vec2 vUv;
+            in float vDist;
             out vec4 fragColor;
-            void main() { fragColor = vec4(vColor, 1.0); }
+            void main() {
+                vec3 n = normalize(vN);
+                vec3 sun = normalize(vec3(0.45, 0.82, 0.28));
+                float ndl = max(dot(n, sun), 0.0);
+                float wrap = max(dot(n, sun) * 0.5 + 0.5, 0.0);
+                float hemi = n.y * 0.5 + 0.5;
+                vec3 albedo = texture(uTex, vUv).rgb * uTint;
+                vec3 ambient = vec3(0.22, 0.24, 0.28) * mix(0.55, 1.15, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.05, 0.98, 0.88) * (ndl * 0.85 + wrap * 0.25));
+                lit += albedo * uEmit;
+                float fog = clamp((vDist - 10.0) / 26.0, 0.0, 1.0);
+                vec3 fogCol = vec3(0.36, 0.41, 0.46);
+                fragColor = vec4(mix(lit, fogCol, fog * (1.0 - uEmit)), uAlpha);
+            }
         """.trimIndent()
 
         private val VERT_100 = """
             attribute vec3 aPos;
-            attribute vec3 aColor;
+            attribute vec3 aNrm;
+            attribute vec2 aUv;
             uniform mat4 uMvp;
-            varying vec3 vColor;
+            uniform mat4 uModel;
+            varying vec3 vN;
+            varying vec2 vUv;
+            varying float vDist;
             void main() {
-                gl_Position = uMvp * vec4(aPos, 1.0);
-                vColor = aColor;
+                vec4 world = uModel * vec4(aPos, 1.0);
+                vN = mat3(uModel) * aNrm;
+                vUv = aUv;
+                gl_Position = uMvp * world;
+                vDist = length(world.xyz);
             }
         """.trimIndent()
 
         private val FRAG_100 = """
             precision mediump float;
-            varying vec3 vColor;
-            void main() { gl_FragColor = vec4(vColor, 1.0); }
+            uniform sampler2D uTex;
+            uniform vec3 uTint;
+            uniform float uEmit;
+            uniform float uAlpha;
+            varying vec3 vN;
+            varying vec2 vUv;
+            varying float vDist;
+            void main() {
+                vec3 n = normalize(vN);
+                vec3 sun = normalize(vec3(0.45, 0.82, 0.28));
+                float ndl = max(dot(n, sun), 0.0);
+                float hemi = n.y * 0.5 + 0.5;
+                vec3 albedo = texture2D(uTex, vUv).rgb * uTint;
+                vec3 ambient = vec3(0.22, 0.24, 0.28) * mix(0.55, 1.15, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.05, 0.98, 0.88) * ndl);
+                lit += albedo * uEmit;
+                float fog = clamp((vDist - 10.0) / 26.0, 0.0, 1.0);
+                gl_FragColor = vec4(mix(lit, vec3(0.36, 0.41, 0.46), fog * (1.0 - uEmit)), uAlpha);
+            }
         """.trimIndent()
-
-        private fun emptyBuffer(): FloatBuffer =
-            ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     }
 }

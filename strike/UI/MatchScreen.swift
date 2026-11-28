@@ -33,6 +33,7 @@ final class MatchDriver {
 struct MatchScreen: View {
     @Environment(ProfileStore.self) private var store
     @State private var driver: MatchDriver
+    @State private var lookAccum: CGSize = .zero
     var tutorial: Bool
     var back: () -> Void
 
@@ -49,16 +50,31 @@ struct MatchScreen: View {
         let actor = driver.sim.actors.first
         ZStack {
             MatchRenderer(driver: driver, reduced: store.profile.settings.reducedMotion)
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            driver.input.lookYaw += Int32(value.translation.width - lookAccum.width) * 8
+                            driver.input.lookPitch += Int32(lookAccum.height - value.translation.height) * 8
+                            lookAccum = value.translation
+                        }
+                        .onEnded { _ in lookAccum = .zero }
+                )
             VStack {
                 HStack {
                     Button(phrase("common.back"), action: back).foregroundStyle(Palette.bone)
                     Spacer()
                     Text(phaseText).foregroundStyle(Palette.bone).monospacedDigit()
+                        .padding(.horizontal, 10)
+                        .background(Color.black.opacity(0.35))
                     Spacer()
-                    Text("\(actor?.health ?? 0) / \(actor?.armor ?? 0)")
-                        .foregroundStyle(Palette.hazard)
+                    Text("\(actor?.health ?? 0)")
+                        .font(.title2.bold())
+                        .foregroundStyle(Palette.bone)
                 }
                 .padding(.horizontal, 16)
+                .padding(.top, 8)
                 Spacer()
                 if tutorial && !driver.sim.tutorial.done {
                     Text(phrase("tutorial.hint")).foregroundStyle(Palette.bone)
@@ -67,6 +83,7 @@ struct MatchScreen: View {
                 }
                 controls
             }
+            .allowsHitTesting(true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .lumveroPause)) { _ in
             driver.paused = true

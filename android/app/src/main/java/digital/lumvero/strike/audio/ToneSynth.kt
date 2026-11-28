@@ -1,21 +1,57 @@
 package digital.lumvero.strike.audio
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.SoundPool
 import digital.lumvero.strike.core.weapons.ToneRecipe
 import digital.lumvero.strike.core.weapons.ToneTable
 import kotlin.math.sin
 
 /**
- * Spec 16. Noise plus a tone, synthesized when played. No sample files.
- * The local mixer seed is not the match PCG, so audio cannot move the sim.
+ * Kenney CC0 one-shots when the asset is present, otherwise a short synthesized tone.
+ * The mixer is not the match PCG.
  */
 object ToneSynth {
+    private var pool: SoundPool? = null
+    private val clips = HashMap<String, Int>()
+
+    fun attach(context: Context) {
+        if (pool != null) return
+        val created = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        ).build()
+        pool = created
+        fun load(key: String, file: String) {
+            runCatching { context.assets.openFd(file).use { created.load(it, 1) } }.getOrNull()?.let { clips[key] = it }
+        }
+        load("pistol", "audio/pistol.wav")
+        load("rifle", "audio/rifle.wav")
+        load("smg", "audio/rifle.wav")
+        load("dmr", "audio/rifle.wav")
+        load("shotgun", "audio/pistol.wav")
+        load("knife", "audio/reload.wav")
+        load("hit", "audio/hit.wav")
+        load("frag", "audio/boom.wav")
+        load("stone", "audio/step.wav")
+        load("metal", "audio/step.wav")
+        load("wood", "audio/step.wav")
+        load("round", "audio/boom.wav")
+        load("reload", "audio/reload.wav")
+    }
+
     private const val RATE = 22050
     private var noise = 0xA5A5A5A5
 
     fun play(key: String, volume: Float) {
+        val clip = clips[key]
+        val active = pool
+        if (clip != null && active != null) {
+            val rate = if (key == "shotgun") 0.8f else if (key == "smg") 1.2f else 1f
+            active.play(clip, volume, volume, 1, 0, rate)
+            return
+        }
         val recipe = ToneTable.recipe(key)
         val pcm = render(recipe)
         val track = AudioTrack.Builder()

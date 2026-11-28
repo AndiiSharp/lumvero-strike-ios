@@ -17,7 +17,8 @@ data class SettingsSnapshot(
     val reducedMotion: Boolean,
     val subtitles: Boolean,
     val leftHand: Boolean,
-    val tier: Int = 2
+    val tier: Int = 2,
+    val graphics: String = "high"
 ) {
     companion object {
         val standard = SettingsSnapshot(
@@ -30,7 +31,8 @@ data class SettingsSnapshot(
             reducedMotion = false,
             subtitles = true,
             leftHand = false,
-            tier = 2
+            tier = 2,
+            graphics = "high"
         )
     }
 }
@@ -138,7 +140,8 @@ object SaveMigration {
                 reducedMotion = settings.bool("reducedMotion") ?: false,
                 subtitles = settings.bool("subtitles") ?: true,
                 leftHand = settings.bool("leftHand") ?: false,
-                tier = settings.int("tier") ?: 2
+                tier = settings.int("tier") ?: 2,
+                graphics = settings.str("graphics") ?: "high"
             ),
             tutorialDone = obj.bool("tutorialDone") ?: false
         )
@@ -179,6 +182,7 @@ object SaveMigration {
             append(",\"subtitles\":").append(settings.subtitles)
             append(",\"leftHand\":").append(settings.leftHand)
             append(",\"tier\":").append(settings.tier)
+            append(",\"graphics\":").append(Json.quote(settings.graphics))
             append("},\"tutorialDone\":").append(profile.tutorialDone).append('}')
         }
     }

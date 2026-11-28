@@ -11,6 +11,7 @@ import digital.lumvero.strike.core.math.Trig
 import digital.lumvero.strike.core.math.isqrt
 import digital.lumvero.strike.core.progress.Progress
 import digital.lumvero.strike.core.save.ProfileSnapshot
+import digital.lumvero.strike.core.sim.Hitscan
 import digital.lumvero.strike.core.sim.MatchConfig
 import digital.lumvero.strike.core.sim.MatchSim
 import digital.lumvero.strike.core.sim.PlayerInput
@@ -45,7 +46,8 @@ data class Frame(
     val tutorialDone: Boolean,
     val kills: Int,
     val wave: Int,
-    val weapon: WeaponId
+    val weapon: WeaponId,
+    val feed: List<String> = emptyList()
 )
 
 data class Reward(
@@ -84,7 +86,11 @@ data class DrawState(
     val reduced: Boolean,
     val camo: CamoId,
     val pitch: Int,
-    val eyeActor: Int
+    val eyeActor: Int,
+    val quality: String,
+    val shotSerial: Int,
+    val spark: FloatArray?,
+    val weaponRaw: String
 )
 
 /**
@@ -127,6 +133,10 @@ class MatchSession(
     private var defuses = 0
     private var roundWins = 0
     private val dealt = HashMap<String, Int>()
+    private val feed = ArrayDeque<String>()
+    private var shotSerial = 0
+    private var hasSpark = false
+    private var spark = FloatArray(3)
     private var lastCallout: Callout? = null
     private var accumulator = 0L
     private var lastNs = 0L
@@ -141,6 +151,7 @@ class MatchSession(
             actor.mag[0] = maxOf(tuned.mag, 1)
         }
         if (tutorial) sim.tutorial.skipped = false
+        digital.lumvero.strike.audio.ToneSynth.attach(context)
         capture(current)
         capture(previous)
     }
@@ -203,7 +214,11 @@ class MatchSession(
             reduced = settings.reducedMotion,
             camo = camo,
             pitch = sim.actors.firstOrNull()?.pitch ?: 0,
-            eyeActor = 0
+            eyeActor = 0,
+            quality = settings.graphics,
+            shotSerial = shotSerial,
+            spark = if (hasSpark) spark.copyOf() else null,
+            weaponRaw = sim.actors.firstOrNull()?.let { it.weapons.getOrNull(it.slot)?.raw } ?: "leiste"
         )
     }
 
@@ -265,7 +280,25 @@ class MatchSession(
                     val id = human.weapons[human.slot].raw
                     dealt[id] = (dealt[id] ?: 0) + event.amount
                 }
-                is SimEvent.Killed -> if (event.victim == 0) deaths += 1
+                is SimEvent.Killed -> {
+                    if (event.victim == 0) deaths += 1
+                    val who = sim.actors.getOrNull(event.killer)
+                    val name = if (who?.team == Team.NORDLICHT) "Nordlicht" else "Südwall"
+                    feed.addFirst(name)
+                    while (feed.size > 4) feed.removeLast()
+                }
+                is SimEvent.Fired -> if (event.actor == 0) {
+                    shotSerial += 1
+                    val hit = Hitscan.trace(
+                        sim.map, sim.actors, 0, human.yaw, human.pitch, 70000, sim.openDoors
+                    ) { sim.hostile(0, it) }
+                    if (hit != null) {
+                        spark[0] = hit.x / 1000f
+                        spark[1] = hit.z / 1000f
+                        spark[2] = hit.y / 1000f
+                        hasSpark = true
+                    }
+                }
                 is SimEvent.CalloutEv -> {
                     lastCallout = event.callout
                     if (event.actor == 0 && event.callout == Callout.PLANTED) plants += 1
@@ -339,7 +372,8 @@ class MatchSession(
                 tutorialDone = sim.tutorial.done,
                 kills = human?.kills ?: 0,
                 wave = sim.wave,
-                weapon = human?.weapons?.getOrNull(slot) ?: WeaponId.LEISTE
+                weapon = human?.weapons?.getOrNull(slot) ?: WeaponId.LEISTE,
+                feed = feed.toList()
             )
         }
         val callback = listener ?: return
