@@ -9,7 +9,7 @@ enum Palette {
 }
 
 func phrase(_ key: String) -> String {
-    String(localized: String.LocalizationValue(key))
+    String(localized: String.LocalizationValue(key), bundle: .main)
 }
 
 enum AppScreen: Equatable {

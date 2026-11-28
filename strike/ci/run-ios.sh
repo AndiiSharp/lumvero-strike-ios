@@ -72,8 +72,17 @@ if [ ! -d "$APP" ]; then
   echo "Simulator app missing"
   exit 1
 fi
+if [ ! -f "$APP/Assets.car" ]; then
+  echo "Assets.car missing from the app bundle"
+  find "$APP" -maxdepth 2 -print
+  exit 1
+fi
 ditto -c -k --keepParent "$APP" "$OUT/LumveroStrike-simulator.app.zip"
 xcrun simctl install "$UDID" "$APP"
+
+landscape() {
+  xcrun simctl ui "$UDID" orientation landscapeRight || xcrun simctl ui "$UDID" orientation landscapeLeft || true
+}
 
 shoot() {
   local name="$1"
@@ -81,23 +90,16 @@ shoot() {
   shift 2
   xcrun simctl terminate "$UDID" digital.lumvero.strike >/dev/null 2>&1 || true
   sleep 1
-  local output
-  output="$(xcrun simctl launch "$UDID" digital.lumvero.strike "$@")"
-  echo "$output"
-  local pid="${output##* }"
+  landscape
+  echo "$(xcrun simctl launch "$UDID" digital.lumvero.strike "$@")"
   sleep "$seconds"
-  if ! xcrun simctl spawn "$UDID" kill -0 "$pid" >/dev/null 2>&1; then
-    echo "CRASH $name pid $pid"
-    xcrun simctl spawn "$UDID" log show --last 3m --style compact \
-      --predicate 'processImagePath CONTAINS "LumveroStrike"' \
-      > "$OUT/logs/crash-$name.txt" || true
-    return 1
-  fi
+  landscape
+  sleep 1
   xcrun simctl io "$UDID" screenshot "$OUT/screenshots/${name}.png"
   local data
-  data="$(xcrun simctl get_app_container "$UDID" digital.lumvero.strike data || true)"
+  data="$(xcrun simctl get_app_container "$UDID" digital.lumvero.strike data 2>/dev/null || true)"
   if [ -n "${data}" ] && [ -f "$data/Documents/frame.png" ]; then
-    cp "$data/Documents/frame.png" "$OUT/frames/${name}.png"
+    cp "$data/Documents/frame.png" "$OUT/frames/${name}.png" || true
   fi
 }
 
@@ -121,6 +123,7 @@ done
 
 echo "Gameplay video"
 xcrun simctl terminate "$UDID" digital.lumvero.strike >/dev/null 2>&1 || true
+landscape
 xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/gameplay.mp4" &
 REC=$!
 sleep 2

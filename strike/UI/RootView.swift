@@ -1,4 +1,13 @@
 import SwiftUI
+import UIKit
+
+enum OrientationLock {
+    static func landscape() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let prefs = UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: .landscape)
+        scene.requestGeometryUpdate(prefs)
+    }
+}
 
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -24,7 +33,9 @@ struct RootView: View {
                 MatchScreen(mode: .scharf, map: .firstgrat, tutorial: true, back: { screen = .home })
             }
         }
+        .onAppear { OrientationLock.landscape() }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { OrientationLock.landscape() }
             NotificationCenter.default.post(name: .lumveroSim, object: phase != .active)
         }
     }

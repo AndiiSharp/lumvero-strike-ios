@@ -24,10 +24,12 @@ targets:
       - Render
       - Audio
       - Data
-    resources:
-      - Resources/Assets.xcassets
-      - Resources/Localizable.xcstrings
-      - PrivacyInfo.xcprivacy
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: LumveroCore
         product: LumveroCore

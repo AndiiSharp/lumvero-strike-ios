@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Spec 7. SwiftUI shell. The simulation pauses when the scene is in the background.
 @main
@@ -11,6 +12,7 @@ struct LumveroStrikeApp: App {
             RootView()
                 .environment(store)
                 .preferredColorScheme(.dark)
+                .onAppear { OrientationLock.landscape() }
         }
         .modelContainer(store.container)
     }
