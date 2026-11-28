@@ -1,12 +1,16 @@
 name: LumveroStrike
 options:
-  bundleIdPrefix: private.lumvero
+  bundleIdPrefix: digital.lumvero
   deploymentTarget:
     iOS: "17.0"
   developmentLanguage: de
+  createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "6.0"
   IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+  SWIFT_STRICT_CONCURRENCY: complete
+  CODE_SIGNING_ALLOWED: NO
+  CODE_SIGNING_REQUIRED: NO
 packages:
   LumveroCore:
     path: .
@@ -28,9 +32,61 @@ targets:
       - package: LumveroCore
         product: LumveroCore
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: private.lumvero.strike
+      PRODUCT_BUNDLE_IDENTIFIER: digital.lumvero.strike
       INFOPLIST_FILE: Info.plist
       GENERATE_INFOPLIST_FILE: NO
-      TARGETED_DEVICE_FAMILY: "1,2"
+      TARGETED_DEVICE_FAMILY: "1"
       SWIFT_VERSION: "6.0"
+      SWIFT_EMIT_LOC_STRINGS: YES
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      MARKETING_VERSION: "1.0"
+      CURRENT_PROJECT_VERSION: "1"
+      ENABLE_TESTABILITY: YES
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGNING_ALLOWED: NO
+      CODE_SIGNING_REQUIRED: NO
+  LumveroStrikeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - package: LumveroCore
+        product: LumveroCore
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: digital.lumvero.strike.tests
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: "6.0"
+      CODE_SIGNING_ALLOWED: NO
+      CODE_SIGNING_REQUIRED: NO
+      TEST_HOST: ""
+  LumveroStrikeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: LumveroStrike
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: digital.lumvero.strike.uitests
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: "6.0"
+      CODE_SIGNING_ALLOWED: NO
+      CODE_SIGNING_REQUIRED: NO
+      TEST_TARGET_NAME: LumveroStrike
+schemes:
+  LumveroStrike:
+    build:
+      targets:
+        LumveroStrike: all
+        LumveroStrikeTests: [test]
+        LumveroStrikeUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LumveroStrikeTests
+        - LumveroStrikeUITests
+    archive:
+      config: Release

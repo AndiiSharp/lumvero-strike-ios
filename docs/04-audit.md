@@ -1,6 +1,6 @@
 # 04 — Audit
 
-Checked 2026-11-28 on the Linux checkout. This is a private, unpublished build.
+Checked 2026-11-28. The iOS build is the GitHub Actions workflow `.github/workflows/ios.yml` on a macOS runner. The app is intended for a commercial App Store release.
 
 ## Strings
 
@@ -55,4 +55,4 @@ This machine is Linux. There is no Xcode.
 
 ## License flag
 
-Every Layer A harvest is [IDEA]. No GPL source is vendored. A later App Store release must still replace or relicense anything that is later derived from GPL. See `NOTICE.md`.
+Every Layer A harvest is [IDEA]. No GPL source is vendored, and none is translated into the Swift in this tree. The commercial release described in `NOTICE.md` does not include GPL-derived code. A later [FILE] or close [PORT] of GPL code would have to be replaced before it shipped.

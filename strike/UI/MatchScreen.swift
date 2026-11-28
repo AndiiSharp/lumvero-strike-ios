@@ -1,117 +1,107 @@
 import SwiftUI
 import LumveroCore
 
-@MainActor
-@Observable
-final class MatchDriver {
-    var sim: MatchSim
-    var input: PlayerInput
-    var paused = false
-    let mirror: Bool
-
-    init(mode: Mode, map: MapId, seed: UInt64, primary: WeaponId, mirror: Bool) {
-        sim = MatchSim(MatchConfig(mode: mode, map: map, seed: seed, human: true, primary: primary))
-        input = PlayerInput(
-            moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0, fire: false, ads: false,
-            crouch: false, reload: false, use: false, lean: 0, slot: 0
-        )
-        self.mirror = mirror
-    }
-
-    func tick() {
-        guard !paused, !sim.ended else { return }
-        sim.step(input)
-        input.lookYaw = 0
-        input.lookPitch = 0
-        input.fire = false
-        input.lean = 0
-    }
-
-    var hot: Bool { sim.reticleHot(0) }
-}
-
 struct MatchScreen: View {
     @Environment(ProfileStore.self) private var store
     @State private var driver: MatchDriver
+    @State private var booted = false
     var tutorial: Bool
     var back: () -> Void
 
-    init(mode: Mode, map: MapId, tutorial: Bool = false, back: @escaping () -> Void) {
+    init(mode: Mode, map: MapId, tutorial: Bool = false, demo: Bool = false, back: @escaping () -> Void) {
         self.tutorial = tutorial
         self.back = back
-        let seed = UInt64(1)
-        _driver = State(initialValue: MatchDriver(
-            mode: mode, map: map, seed: seed, primary: .leiste, mirror: false
-        ))
+        let start = MatchDriver(mode: mode, map: map, seed: 1, primary: .leiste)
+        start.demo = demo
+        _driver = State(initialValue: start)
     }
 
     var body: some View {
-        let actor = driver.sim.actors.first
+        let settings = store.profile.settings
+        let palette = PaletteId(rawValue: settings.palette) ?? .standard
+        let tick = driver.sim.tick
         ZStack {
-            MatchRenderer(driver: driver, reduced: store.profile.settings.reducedMotion)
-            VStack {
-                HStack {
-                    Button(phrase("common.back"), action: back).foregroundStyle(Palette.bone)
-                    Spacer()
-                    Text(phaseText).foregroundStyle(Palette.bone).monospacedDigit()
-                    Spacer()
-                    Text("\(actor?.health ?? 0) / \(actor?.armor ?? 0)")
-                        .foregroundStyle(Palette.hazard)
-                }
-                .padding(.horizontal, 16)
-                Spacer()
-                if tutorial && !driver.sim.tutorial.done {
-                    Text(phrase("tutorial.hint")).foregroundStyle(Palette.bone)
-                    Button(phrase("tutorial.skip")) { driver.sim.tutorial.skipped = true }
-                        .foregroundStyle(Palette.hazard)
-                }
-                controls
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .lumveroPause)) { _ in
-            driver.paused = true
-        }
-        .onAppear {
-            driver = MatchDriver(
-                mode: driver.sim.config.mode,
-                map: driver.sim.config.map,
-                seed: store.profile.seed,
-                primary: WeaponId(rawValue: store.profile.presets[0].primary) ?? .leiste,
-                mirror: store.profile.settings.leftHand
+            MatchRenderer(
+                driver: driver, fov: settings.fov, reduced: settings.reducedMotion,
+                palette: palette, capture: LaunchRoute.capture
             )
+            MatchHUD(
+                driver: driver, tutorial: tutorial, subtitles: settings.subtitles,
+                leftHand: settings.leftHand, curve: settings.curve, back: back
+            )
+            if driver.sim.phase == .intermission { wavePicker }
+        }
+        .accessibilityValue(Text("\(tick)"))
+        .onAppear(perform: boot)
+        .onReceive(NotificationCenter.default.publisher(for: .lumveroSim)) { note in
+            if let paused = note.object as? Bool { driver.paused = paused }
+        }
+        .onChange(of: settings.haptics) { _, value in driver.allowHaptics = value }
+        .onChange(of: settings.aimAssist) { _, value in driver.assistTier = value }
+        .onChange(of: settings.gyro) { _, on in syncGyro(on) }
+    }
+
+    private var wavePicker: some View {
+        VStack {
+            Spacer()
+            HStack {
+                ForEach(UnlockTable.primaries(xp: store.profile.xp), id: \.self) { weapon in
+                    Button(phrase(weapon.displayKey)) { _ = driver.sim.selectPrimary(weapon) }
+                        .font(.caption.bold())
+                        .padding(8)
+                        .background(Palette.bone)
+                        .foregroundStyle(Palette.ink)
+                }
+            }
+            .padding(.bottom, 150)
         }
     }
 
-    private var phaseText: String {
-        switch driver.sim.phase {
-        case .freeze: return phrase("match.freeze")
-        case .live: return phrase("match.live")
-        case .resolve: return phrase("match.resolve")
-        case .intermission: return phrase("match.intermission")
+    private func boot() {
+        guard !booted else { return }
+        booted = true
+        let profile = store.profile
+        let mode = driver.sim.config.mode
+        let map = driver.sim.config.map
+        let demo = driver.demo
+        let started = MatchDriver(mode: mode, map: map, seed: profile.seed, primary: primary(profile))
+        started.demo = demo
+        started.allowHaptics = profile.settings.haptics
+        started.assistTier = profile.settings.aimAssist
+        driver = started
+        driver.onEnd = record
+        syncGyro(profile.settings.gyro)
+    }
+
+    private func primary(_ profile: ProfileSnapshot) -> WeaponId {
+        WeaponId(rawValue: profile.presets.first?.primary ?? "") ?? .leiste
+    }
+
+    private func record(_ finished: MatchDriver) {
+        store.update { profile in
+            let kills = finished.sim.actors.first?.kills ?? 0
+            profile.kills += kills
+            profile.deaths += finished.deaths
+            profile.plants += finished.plants
+            profile.defuses += finished.defuses
+            profile.xp += kills * Tuning.killXp
+            profile.xp += finished.plants * Tuning.plantXp
+            profile.xp += finished.defuses * Tuning.defuseXp
+            if finished.sim.scoreNord > finished.sim.scoreSud || finished.sim.defendersWin {
+                profile.wins += 1
+                profile.xp += Tuning.winXp
+            }
+            let id = profile.presets[0].primary
+            profile.weaponXp[id, default: 0] += kills * Tuning.killXp / max(Tuning.weaponXpDiv, 1)
         }
     }
 
-    private var controls: some View {
-        HStack {
-            if driver.mirror { lookPad; Spacer(); stick } else { stick; Spacer(); lookPad }
-        }
-        .padding(12)
-    }
-
-    private var stick: some View {
-        StickPad { x, y in
-            driver.input.moveX = x
-            driver.input.moveY = y
-        }
-    }
-
-    private var lookPad: some View {
-        LookPad(showFire: driver.hot) { yaw, pitch, lean in
-            driver.input.lookYaw += yaw
-            driver.input.lookPitch += pitch
-            if lean != 0 { driver.input.lean = lean }
-        } fire: {
-            driver.input.fire = true
-        }
+    private func syncGyro(_ on: Bool) {
+        driver.gyro?.stop()
+        driver.gyro = nil
+        guard on else { return }
+        let feed = GyroFeed()
+        feed.start()
+        driver.gyro = feed
     }
 }

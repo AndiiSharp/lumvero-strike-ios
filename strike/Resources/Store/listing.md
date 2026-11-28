@@ -1,5 +1,7 @@
 # Lumvero Strike
 
+The store copy that ships with the submission lives in `docs/store/`. This file is not in the app bundle.
+
 ## Untertitel
 
 Offline-Arena gegen Bots.

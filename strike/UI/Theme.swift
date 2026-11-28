@@ -2,10 +2,10 @@ import SwiftUI
 import LumveroCore
 
 enum Palette {
-    static let ink = Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255)
-    static let bone = Color(red: 232 / 255, green: 228 / 255, blue: 218 / 255)
-    static let hazard = Color(red: 226 / 255, green: 87 / 255, blue: 30 / 255)
-    static let cold = Color(red: 76 / 255, green: 127 / 255, blue: 168 / 255)
+    static let ink = Color(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 20.0 / 255.0)
+    static let bone = Color(red: 232.0 / 255.0, green: 228.0 / 255.0, blue: 218.0 / 255.0)
+    static let hazard = Color(red: 226.0 / 255.0, green: 87.0 / 255.0, blue: 30.0 / 255.0)
+    static let cold = Color(red: 76.0 / 255.0, green: 127.0 / 255.0, blue: 168.0 / 255.0)
 }
 
 func phrase(_ key: String) -> String {
@@ -14,7 +14,7 @@ func phrase(_ key: String) -> String {
 
 enum AppScreen: Equatable {
     case home
-    case match(Mode, MapId)
+    case match(Mode, MapId, Bool)
     case loadout
     case profile
     case settings

@@ -1,6 +1,8 @@
 # NOTICE
 
-Lumvero Strike is a private, non-commercial, unpublished offline game. Wolf (the owner) authorized study of GPL open-source shooters on that basis only.
+Lumvero Strike is an original offline game. It is meant to be sold and published, including on the App Store. No GPL-licensed source, asset, map, sound, or binary is included in this tree or in the app.
+
+Wolf (the owner) authorized study of GPL open-source shooters. That study produced notes only.
 
 ## What this tree actually contains
 
@@ -23,9 +25,9 @@ Upstream licenses, verified by fetch on 2026-11-28:
 
 GPL, Unity Companion, MIT, and ZLIB texts are **not** copied into this repository. Ideas are not those texts.
 
-## GPL and a future App Store release
+## License and a commercial release
 
-GPL reuse would be acceptable only while the app stays private, non-commercial, and unpublished. This tree does not copy GPL source. If a later change vendors or translates GPL code ([FILE] or a close [PORT]), or if the game is offered to other people, those parts must be replaced or relicensed before any App Store, TestFlight, or public release. The Unity Companion License is even narrower: FPSSample code must not be copied into this project at all. Only [IDEA] level notes were taken, and no Unity asset is included.
+This repository does not copy GPL source, and it does not translate GPL source into Swift. A commercial App Store release stays inside that boundary. If a later change vendors or closely translates GPL code ([FILE] or a close [PORT]), those parts have to be replaced before they ship. The Unity Companion License is narrower: FPSSample code must not be copied into this project at all. Only [IDEA] level notes were taken, and no Unity asset is included.
 
 MIT and ZLIB would allow a careful file port. None was taken, so those notice obligations are not triggered by copied code. Kenney's Starter Kit FPS also contains CC0 art; none of that art is in this repo. All meshes are procedural boxes generated at runtime. All audio is synthesized. The typeface is the system font.
 
@@ -39,4 +41,4 @@ The app makes no network call, loads no ad or analytics SDK, and does not use Ga
 
 ## Trademark
 
-Lumvero, Nordlicht, and Südwall are original names for this private project. Upstream engine names appear only in this notice and in `docs/`, not in the game UI.
+Lumvero, Nordlicht, and Südwall are original names. Upstream engine names appear only in this notice and in `docs/`, not in the game UI.

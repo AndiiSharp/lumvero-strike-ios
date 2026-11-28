@@ -1,7 +1,7 @@
 import Foundation
 
 /// Spec 6. Invented weapon identities. The trigger never switches on the name.
-public enum WeaponId: String, Codable, Sendable, CaseIterable, Equatable {
+public enum WeaponId: String, Codable, Sendable, CaseIterable, Hashable, Equatable {
     case kante
     case zunder
     case raspel
@@ -61,7 +61,7 @@ public enum Mode: String, Codable, Sendable, Equatable {
     case schwarm
 }
 
-public enum MapId: String, Codable, Sendable, CaseIterable, Equatable {
+public enum MapId: String, Codable, Sendable, CaseIterable, Hashable, Equatable {
     case langhof
     case ringgasse
     case turmwerk

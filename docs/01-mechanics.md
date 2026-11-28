@@ -16,6 +16,7 @@ Decisions the owner left open are marked **[ASSUMPTION]** with the choice.
 | 1.4 | **[ASSUMPTION]** A 4–4 tie after round 9 stays a tie. There is no overtime. |
 | 1.5 | The match seed is a `UInt64` stored on the profile. Bot rolls, pellet directions, and grenade scatter read a PCG32 stream and nothing else. |
 | 1.6 | While the app is in the background the tick does not run. |
+| 1.7 | **[ASSUMPTION]** The tick also pauses while the scene is inactive, and resumes when the scene becomes active. |
 
 ## 2. Round flow
 
@@ -60,6 +61,7 @@ Decisions the owner left open are marked **[ASSUMPTION]** with the choice.
 | 4.7 | Anlehnen: while horizontal speed is under 200 mm/s, a lean value from −1000 to 1000 shifts the body 280 mm sideways over 6 ticks. The shift is collision-checked. A blocked lean stays at the last legal offset. |
 | 4.8 | Pitch is clamped to ±85 degrees (±15481 raw units). Yaw is free. |
 | 4.9 | Collision is a circle against the tile grid, axis-separated, then a floor snap. |
+| 4.10 | **[ASSUMPTION]** Crouch and ADS are toggles. Fire and use are holds. A two-thumb landscape grip cannot hold a third button while it steers. Lean is the spec offset: a −1000…1000 command eases toward ±280 mm over 6 ticks, only while horizontal speed is under `leanSpeedTick`, and a blocked offset stays at the last legal value. |
 
 ## 5. Camera
 
@@ -217,6 +219,8 @@ These are abstract rules learned from public talk about why small arena maps pla
 | 14.7 | Reduced motion disables sway and shortens UI transitions to a cut. |
 | 14.8 | Subtitles render bot callout ids. The strings are in the catalog. |
 | 14.9 | Left-hand mirror swaps the stick and the look surface. |
+| 14.10 | **[ASSUMPTION]** Curve gains on the drag delta, before it becomes yaw, are linear ×6, mild ×8, and strong ×8 plus a square term. |
+| 14.11 | **[ASSUMPTION]** Gyro adds the device-attitude delta with the same sign as a rightward drag. The iOS Simulator has no gyro, so that sign is unverified on a device. |
 
 ## 15. Teams and presentation
 
@@ -226,6 +230,8 @@ These are abstract rules learned from public talk about why small arena maps pla
 | 15.2 | Characters are flat boxes with a cel outline (a slightly larger unlit black shell). The world has no cel outline. |
 | 15.3 | Shadows are a blob under each actor. No dynamic lights that cast shadows. No PBR materials. |
 | 15.4 | UI copy is German, with English in the same catalog. The About screen is the only place that mentions 5.56, 9x19, 7.62, SMG, or DMR in a sentence. |
+| 15.5 | **[ASSUMPTION]** Wall boxes render as charcoal RGB 54, 58, 66 so a lane separates from the ink clear color. Floors stay bone. Crates and pilasters stay hazard. |
+| 15.6 | **[ASSUMPTION]** Version 1.0 is iPhone-only. The play surface in the spec is a 6-inch landscape phone. |
 
 ## 16. Audio
 
