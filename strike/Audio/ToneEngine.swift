@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import LumveroCore
+import os
 
 private struct ToneCursor {
     var recipe = ToneTable.recipe("rifle")

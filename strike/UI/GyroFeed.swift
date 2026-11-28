@@ -1,5 +1,6 @@
 import CoreMotion
 import Foundation
+import os
 
 private struct GyroSample {
     var yaw: Int32 = 0
