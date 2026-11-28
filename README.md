@@ -29,7 +29,7 @@ xcodebuild -project strike/LumveroStrike.xcodeproj -scheme LumveroStrike -destin
 
 `strike/project.yml` is the XcodeGen spec for the same project. Open `strike/LumveroStrike.xcodeproj` and run the LumveroStrike scheme on an iPhone simulator in landscape.
 
-This checkout was built on Linux. `xcodebuild` is not available here. See the phase report for what passed under `swift test`.
+This checkout was built on Linux. `xcodebuild` is not available here. The Mac pass is `.github/workflows/ios.yml`: it generates the Xcode project, builds for the iOS Simulator, runs the tests, and saves screenshots plus a gameplay video as the `ios-ergebnis` artifact.
 
 ## Play
 

@@ -1,52 +1,1638 @@
 {
-  "sourceLanguage" : "de",
-  "strings" : {
-    "home.title" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Lumvero Strike" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Lumvero Strike" } } } },
-    "home.tagline" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Offline. Nur Bots. Kein Markt." } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline. Bots only. No market." } } } },
-    "home.mark" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Drei versetzte Winkel" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Three offset chevrons" } } } },
-    "home.gefecht" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Bot-Gefecht" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Bot skirmish" } } } },
-    "home.objekt" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Objekt" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Objective" } } } },
-    "home.freikampf" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Freikampf" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Free fight" } } } },
-    "home.schwarm" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Schwarmnacht" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Swarm night" } } } },
-    "home.scharf" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Scharfschütze" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Range" } } } },
-    "home.tutorial" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Übung" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Drill" } } } },
-    "home.loadout" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Ausrüstung" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Loadout" } } } },
-    "home.profile" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Profil" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Profile" } } } },
-    "home.settings" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Einstellungen" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } } } },
-    "home.about" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Über" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "About" } } } },
-    "common.back" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Zurück" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Back" } } } },
-    "match.freeze" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Einfrieren" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Freeze" } } } },
-    "match.live" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Runde" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Live" } } } },
-    "match.resolve" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Auswertung" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Result" } } } },
-    "match.intermission" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Zwischenwelle" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Between waves" } } } },
-    "control.stick" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Bewegung" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Move" } } } },
-    "control.look" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Blick" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Look" } } } },
-    "control.fire" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Feuer" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Fire" } } } },
-    "tutorial.hint" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Blick, Lauf, Schuss, Anlehnen." } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Look, move, shoot, lean." } } } },
-    "tutorial.skip" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Überspringen" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Skip" } } } },
-    "loadout.note" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Drei Presets. Freischaltung nur über XP." } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Three presets. Unlocks come from XP only." } } } },
-    "profile.kills" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Abschüsse" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Kills" } } } },
-    "settings.haptics" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Haptik" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Haptics" } } } },
-    "settings.subtitles" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Untertitel" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Subtitles" } } } },
-    "settings.motion" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Weniger Bewegung" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Reduced motion" } } } },
-    "settings.mirror" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Linke Hand" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Left hand" } } } },
-    "settings.gyro" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Gyroskop" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Gyro" } } } },
-    "settings.fov" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Blickfeld" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Field of view" } } } },
-    "about.body" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Leiste, Grat und Saeule sind Gewehre im Kaliber 5.56. Zunder, Raspel und Taktelle nutzen 9x19. Lot ist ein DMR in 7.62. Keil ist eine Flinte. Das sind Klassen, keine Marken." } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Leiste, Grat and Saeule are 5.56 rifles. Zunder, Raspel and Taktelle use 9x19. Lot is a 7.62 DMR. Keil is a shotgun. These are classes, not brands." } } } },
-    "about.offline" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Kein Netz, kein Konto, keine Kampagne. Nordlicht gegen Südwall." } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "No network, no account, no campaign. Nordlicht versus Südwall." } } } },
-    "rank.Anwaerter" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Anwärter" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Applicant" } } } },
-    "rank.Laeufer" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Läufer" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Runner" } } } },
-    "rank.Spaeher" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Späher" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Scout" } } } },
-    "rank.Schuetze" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Schütze" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooter" } } } },
-    "rank.Kanten" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Kanten" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Edge" } } } },
-    "rank.Markeur" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Markeur" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Marker" } } } },
-    "rank.Riegel" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Riegel" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Bolt" } } } },
-    "rank.Lotse" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Lotse" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Pilot" } } } },
-    "rank.First" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "First" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Ridge" } } } },
-    "rank.Nordmark" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Nordmark" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "North mark" } } } },
-    "callout.contact" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Kontakt" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Contact" } } } },
-    "callout.planted" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Gelegt" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Planted" } } } },
-    "callout.reloading" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Nachladen" } }, "en" : { "stringUnit" : { "state" : "translated", "value" : "Reloading" } } } }
+  "sourceLanguage": "de",
+  "strings": {
+    "home.title": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumvero Strike"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumvero Strike"
+          }
+        }
+      }
+    },
+    "home.tagline": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Nur Bots. Kein Markt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Bots only. No market."
+          }
+        }
+      }
+    },
+    "home.mark": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei versetzte Winkel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three offset chevrons"
+          }
+        }
+      }
+    },
+    "home.gefecht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot-Gefecht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot skirmish"
+          }
+        }
+      }
+    },
+    "home.objekt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objective"
+          }
+        }
+      }
+    },
+    "home.freikampf": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freikampf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free fight"
+          }
+        }
+      }
+    },
+    "home.schwarm": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schwarmnacht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swarm night"
+          }
+        }
+      }
+    },
+    "home.scharf": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scharfschütze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range"
+          }
+        }
+      }
+    },
+    "home.tutorial": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drill"
+          }
+        }
+      }
+    },
+    "home.loadout": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausrüstung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loadout"
+          }
+        }
+      }
+    },
+    "home.profile": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile"
+          }
+        }
+      }
+    },
+    "home.settings": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        }
+      }
+    },
+    "home.about": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        }
+      }
+    },
+    "common.back": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "match.freeze": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einfrieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze"
+          }
+        }
+      }
+    },
+    "match.live": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        }
+      }
+    },
+    "match.resolve": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswertung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result"
+          }
+        }
+      }
+    },
+    "match.intermission": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenwelle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Between waves"
+          }
+        }
+      }
+    },
+    "control.stick": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewegung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move"
+          }
+        }
+      }
+    },
+    "control.look": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blick"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look"
+          }
+        }
+      }
+    },
+    "control.fire": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feuer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fire"
+          }
+        }
+      }
+    },
+    "tutorial.hint": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blick, Lauf, Schuss, Anlehnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look, move, shoot, lean."
+          }
+        }
+      }
+    },
+    "tutorial.skip": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überspringen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        }
+      }
+    },
+    "loadout.note": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei Presets. Freischaltung nur über XP."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three presets. Unlocks come from XP only."
+          }
+        }
+      }
+    },
+    "profile.kills": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abschüsse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kills"
+          }
+        }
+      }
+    },
+    "settings.haptics": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptik"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptics"
+          }
+        }
+      }
+    },
+    "settings.subtitles": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untertitel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles"
+          }
+        }
+      }
+    },
+    "settings.motion": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger Bewegung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduced motion"
+          }
+        }
+      }
+    },
+    "settings.mirror": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linke Hand"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left hand"
+          }
+        }
+      }
+    },
+    "settings.gyro": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyroskop"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyro"
+          }
+        }
+      }
+    },
+    "settings.fov": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blickfeld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Field of view"
+          }
+        }
+      }
+    },
+    "about.body": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leiste, Grat und Saeule sind Gewehre im Kaliber 5.56. Zunder, Raspel und Taktelle nutzen 9x19. Lot ist ein DMR in 7.62. Keil ist eine Flinte. Das sind Klassen, keine Marken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leiste, Grat and Saeule are 5.56 rifles. Zunder, Raspel and Taktelle use 9x19. Lot is a 7.62 DMR. Keil is a shotgun. These are classes, not brands."
+          }
+        }
+      }
+    },
+    "about.offline": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Netz, kein Konto, keine Kampagne. Nordlicht gegen Südwall."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No network, no account, no campaign. Nordlicht versus Südwall."
+          }
+        }
+      }
+    },
+    "rank.Anwaerter": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anwärter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applicant"
+          }
+        }
+      }
+    },
+    "rank.Laeufer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läufer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runner"
+          }
+        }
+      }
+    },
+    "rank.Spaeher": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Späher"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scout"
+          }
+        }
+      }
+    },
+    "rank.Schuetze": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schütze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shooter"
+          }
+        }
+      }
+    },
+    "rank.Kanten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edge"
+          }
+        }
+      }
+    },
+    "rank.Markeur": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markeur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker"
+          }
+        }
+      }
+    },
+    "rank.Riegel": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riegel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bolt"
+          }
+        }
+      }
+    },
+    "rank.Lotse": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lotse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilot"
+          }
+        }
+      }
+    },
+    "rank.First": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge"
+          }
+        }
+      }
+    },
+    "rank.Nordmark": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nordmark"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "North mark"
+          }
+        }
+      }
+    },
+    "callout.contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact"
+          }
+        }
+      }
+    },
+    "callout.planted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelegt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planted"
+          }
+        }
+      }
+    },
+    "callout.reloading": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachladen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading"
+          }
+        }
+      }
+    },
+    "home.map": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map"
+          }
+        }
+      }
+    },
+    "map.langhof": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langhof"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langhof"
+          }
+        }
+      }
+    },
+    "map.ringgasse": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringgasse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringgasse"
+          }
+        }
+      }
+    },
+    "map.turmwerk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turmwerk"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turmwerk"
+          }
+        }
+      }
+    },
+    "map.kernhof": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernhof"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernhof"
+          }
+        }
+      }
+    },
+    "map.bruchhalle": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruchhalle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruchhalle"
+          }
+        }
+      }
+    },
+    "map.firstgrat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firstgrat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firstgrat"
+          }
+        }
+      }
+    },
+    "mode.gefecht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot-Gefecht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot skirmish"
+          }
+        }
+      }
+    },
+    "mode.objekt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objective"
+          }
+        }
+      }
+    },
+    "mode.deathmatch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freikampf"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free fight"
+          }
+        }
+      }
+    },
+    "mode.schwarm": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schwarmnacht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swarm night"
+          }
+        }
+      }
+    },
+    "mode.scharf": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scharfschütze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range"
+          }
+        }
+      }
+    },
+    "weapon.kante": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kante"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kante"
+          }
+        }
+      }
+    },
+    "weapon.zunder": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zunder"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zunder"
+          }
+        }
+      }
+    },
+    "weapon.raspel": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raspel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raspel"
+          }
+        }
+      }
+    },
+    "weapon.taktelle": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taktelle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taktelle"
+          }
+        }
+      }
+    },
+    "weapon.leiste": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leiste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leiste"
+          }
+        }
+      }
+    },
+    "weapon.grat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grat"
+          }
+        }
+      }
+    },
+    "weapon.saeule": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saeule"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saeule"
+          }
+        }
+      }
+    },
+    "weapon.lot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lot"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lot"
+          }
+        }
+      }
+    },
+    "weapon.keil": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keil"
+          }
+        }
+      }
+    },
+    "weapon.wurfkern": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wurfkern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wurfkern"
+          }
+        }
+      }
+    },
+    "weapon.blitzkapsel": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blitzkapsel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blitzkapsel"
+          }
+        }
+      }
+    },
+    "weapon.nebelmarke": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nebelmarke"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nebelmarke"
+          }
+        }
+      }
+    },
+    "control.crouch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ducken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crouch"
+          }
+        }
+      }
+    },
+    "control.reload": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        }
+      }
+    },
+    "control.use": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use"
+          }
+        }
+      }
+    },
+    "control.ads": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aim"
+          }
+        }
+      }
+    },
+    "control.slot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waffe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weapon"
+          }
+        }
+      }
+    },
+    "match.round": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runde vorbei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Round over"
+          }
+        }
+      }
+    },
+    "match.ended": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match vorbei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match over"
+          }
+        }
+      }
+    },
+    "match.wave": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welle geschafft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wave clear"
+          }
+        }
+      }
+    },
+    "match.plant": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planting"
+          }
+        }
+      }
+    },
+    "match.defuse": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entschärfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Defusing"
+          }
+        }
+      }
+    },
+    "tutorial.look": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blick drehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn your look"
+          }
+        }
+      }
+    },
+    "tutorial.move": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lauf über die Platte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run across the pad"
+          }
+        }
+      }
+    },
+    "tutorial.shoot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triff drei Ziele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hit three targets"
+          }
+        }
+      }
+    },
+    "tutorial.peek": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anlehnen und treffen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lean and hit"
+          }
+        }
+      }
+    },
+    "settings.assist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielhilfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aim assist"
+          }
+        }
+      }
+    },
+    "settings.palette": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colors"
+          }
+        }
+      }
+    },
+    "settings.curve": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurve"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curve"
+          }
+        }
+      }
+    },
+    "curve.linear": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linear"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linear"
+          }
+        }
+      }
+    },
+    "curve.mild": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mild"
+          }
+        }
+      }
+    },
+    "curve.strong": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stark"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong"
+          }
+        }
+      }
+    },
+    "palette.standard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        }
+      }
+    },
+    "palette.deuteranopia": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deuteranopie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deuteranopia"
+          }
+        }
+      }
+    },
+    "palette.protanopia": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protanopie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protanopia"
+          }
+        }
+      }
+    },
+    "palette.tritanopia": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tritanopie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tritanopia"
+          }
+        }
+      }
+    },
+    "profile.deaths": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niederlagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deaths"
+          }
+        }
+      }
+    },
+    "profile.wins": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siege"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wins"
+          }
+        }
+      }
+    },
+    "callout.lost": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verloren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lost"
+          }
+        }
+      }
+    },
+    "callout.defusing": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entschärfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Defusing"
+          }
+        }
+      }
+    },
+    "callout.flashed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geblendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashed"
+          }
+        }
+      }
+    },
+    "callout.holding": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holding"
+          }
+        }
+      }
+    },
+    "team.nordlicht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nordlicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nordlicht"
+          }
+        }
+      }
+    },
+    "team.suedwall": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Südwall"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Südwall"
+          }
+        }
+      }
+    }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }
