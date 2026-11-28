@@ -137,6 +137,31 @@ xcrun simctl spawn "$UDID" log show --last 4m --style compact \
   --predicate 'processImagePath CONTAINS "LumveroStrike"' \
   > "$OUT/logs/simulator.txt" || true
 
+# simctl io captures the portrait panel even when the app is landscape.
+# A 270 degree turn matches how the phone is held.
+upright() {
+  local png="$1"
+  local height width
+  height="$(sips -g pixelHeight "$png" | awk '/pixelHeight/ { print $2 }')"
+  width="$(sips -g pixelWidth "$png" | awk '/pixelWidth/ { print $2 }')"
+  if [ "${height:-0}" -gt "${width:-0}" ]; then
+    sips -r 270 "$png" >/dev/null
+  fi
+}
+for png in "$OUT/screenshots"/*.png "$OUT/frames"/*.png; do
+  [ -f "$png" ] || continue
+  upright "$png"
+done
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg || true
+fi
+if command -v ffmpeg >/dev/null 2>&1 && [ -f "$OUT/gameplay.mp4" ]; then
+  ffmpeg -y -i "$OUT/gameplay.mp4" -vf "transpose=2" -an "$OUT/gameplay-landscape.mp4" || true
+  if [ -s "$OUT/gameplay-landscape.mp4" ]; then
+    mv "$OUT/gameplay-landscape.mp4" "$OUT/gameplay.mp4"
+  fi
+fi
+
 PNG_COUNT="$(find "$OUT/screenshots" -name '*.png' | wc -l | tr -d ' ')"
 {
   echo "udid=$UDID"

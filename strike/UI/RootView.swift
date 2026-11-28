@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 enum OrientationLock {
+    @MainActor
     static func landscape() {
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
         let prefs = UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: .landscape)
