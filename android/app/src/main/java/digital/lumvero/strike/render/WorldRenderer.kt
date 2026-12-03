@@ -63,9 +63,10 @@ object FrameGrab {
             return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch)
         }
         poses = listOf(
-            eye(2, 2, 90f, -8f, "spawn"),
-            eye(8, 4, 0f, -6f, "lanes"),
-            eye(15, 8, 200f, -12f, "ramp")
+            eye(2, 3, 72f, -3f, "spawn"),
+            GrabPose("mid", 13f, 1.62f, 9.1f, 38f, -4f),
+            eye(15, 10, 214f, -9f, "catwalk"),
+            GrabPose("overview", -2.2f, 18f, -2.4f, 46f, -34f)
         )
     }
 }
@@ -95,6 +96,8 @@ class WorldRenderer(
     private val lamps = StreamMesh()
     private val paint = StreamMesh()
     private val guides = StreamMesh()
+    private val shade = StreamMesh()
+    private val far = StreamMesh()
     private val skyMesh = StreamMesh()
     private val dynamic = StreamMesh()
     private val gun = IndexedMesh()
@@ -128,7 +131,8 @@ class WorldRenderer(
         GLES20.glClearColor(0.28f, 0.34f, 0.40f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
-        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create(); paint.create(); guides.create(); skyMesh.create()
+        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create()
+        paint.create(); guides.create(); shade.create(); far.create()
         dynamic.create()
         wall = loadTex("tex/wall.png")
         floor = loadTex("tex/floor.png")
@@ -176,13 +180,18 @@ class WorldRenderer(
         }
         camera(draw)
         Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+        GLES20.glClearColor(0.55f, 0.70f, 0.86f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
         GLES20.glUseProgram(program)
         GLES20.glUniform1i(texLoc, 0)
-        drawSky()
+        tint(0.22f, 0.26f, 0.32f, 0.35f, 1f)
+        bind(wall); far.draw(mvpLoc, modelLoc, mvp, ident)
         tint(1f, 1f, 1f, 0f, 1f)
         bind(floor); floors.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.18f, 0.18f, 0.2f, 0f, 1f)
+        bind(floor); shade.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(1f, 1f, 1f, 0f, 1f)
         bind(wall); walls.draw(mvpLoc, modelLoc, mvp, ident)
         bind(crate); crates.draw(mvpLoc, modelLoc, mvp, ident)
         bind(metal); metals.draw(mvpLoc, modelLoc, mvp, ident)
@@ -197,7 +206,7 @@ class WorldRenderer(
             tint(1f, 1f, 1f, 0f, 1f)
         }
         drawActors(draw)
-        drawWeapon(draw, aspect)
+        if (FrameGrab.pose() == null) drawWeapon(draw, aspect)
         grabFrame()
     }
 
@@ -257,16 +266,19 @@ class WorldRenderer(
     }
 
     private fun rebuildWorld(draw: DrawState) {
-        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear(); paint.clear(); guides.clear()
+        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear()
+        paint.clear(); guides.clear(); shade.clear(); far.clear()
+        skyline()
         for (prop in session.sim.map.props) {
             if (prop.doorCell >= 0 && draw.openDoors.contains(prop.doorCell)) continue
-            val mesh = when (prop.role) {
-                PropRole.FLOOR, PropRole.RAMP -> if (prop.minZ > 1500) metals else floors
-                PropRole.WALL -> walls
-                PropRole.DOOR -> metals
-                PropRole.CRATE, PropRole.LOW, PropRole.PILASTER -> crates
+            when (prop.role) {
+                PropRole.FLOOR, PropRole.RAMP -> floors.boxMm(prop)
+                PropRole.WALL -> facade(prop)
+                PropRole.DOOR -> metals.boxMm(prop)
+                PropRole.CRATE -> cover(prop)
+                PropRole.LOW -> sandbags(prop)
+                PropRole.PILASTER -> Unit
             }
-            mesh.boxMm(prop)
         }
         if (draw.quality != "low") {
             val map = session.sim.map
@@ -280,7 +292,91 @@ class WorldRenderer(
             }
         }
         dressSlice()
-        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload(); paint.upload(); guides.upload()
+        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload()
+        paint.upload(); guides.upload(); shade.upload(); far.upload()
+    }
+
+    private fun skyline() {
+        val blocks = arrayOf(
+            floatArrayOf(-18f, 0f, 8f, -6f, 7f, 22f),
+            floatArrayOf(-14f, 0f, 24f, -4f, 11f, 34f),
+            floatArrayOf(4f, 0f, -12f, 16f, 6f, -2f),
+            floatArrayOf(22f, 0f, -14f, 36f, 9f, -3f),
+            floatArrayOf(40f, 0f, 6f, 52f, 8f, 18f),
+            floatArrayOf(38f, 0f, 22f, 50f, 13f, 36f),
+            floatArrayOf(6f, 0f, 36f, 20f, 5f, 46f),
+            floatArrayOf(-8f, 0f, 40f, 8f, 4f, 52f)
+        )
+        for (b in blocks) far.box(b[0], b[1], b[2], b[3], b[4], b[5], 8f)
+        far.box(-24f, 0f, -8f, 58f, 2.2f, 56f, 12f)
+    }
+
+    private fun facade(prop: PropBox) {
+        val x0 = prop.minX / 1000f
+        val z0 = prop.minY / 1000f
+        val x1 = prop.maxX / 1000f
+        val z1 = prop.maxY / 1000f
+        val y0 = prop.minZ / 1000f
+        val y1 = prop.maxZ / 1000f
+        walls.box(x0, y0, z0, x1, y1, z1, 2.4f)
+        shade.box(x0 - 0.45f, y0, z0 - 0.45f, x1 + 0.45f, y0 + 0.03f, z1 + 0.45f, 1f)
+        val band = (x0.toInt() + z0.toInt()) % 3 == 0
+        if (band) {
+            metals.box(x0 - 0.04f, y0 + 1.15f, z0 - 0.04f, x1 + 0.04f, y0 + 1.55f, z1 + 0.04f, 0.6f)
+        }
+        val south = z0 > 16f
+        val stripe = if (south) paint else guides
+        stripe.box(x0 - 0.02f, y1 - 0.28f, z0 - 0.02f, x1 + 0.02f, y1 - 0.08f, z1 + 0.02f, 1f)
+    }
+
+    private fun cover(prop: PropBox) {
+        val x0 = prop.minX / 1000f
+        val z0 = prop.minY / 1000f
+        val x1 = prop.maxX / 1000f
+        val z1 = prop.maxY / 1000f
+        val y0 = prop.minZ / 1000f
+        val kind = ((x0.toInt() * 3) + z0.toInt()) % 5
+        shade.box(x0 - 0.15f, y0, z0 - 0.15f, x1 + 0.15f, y0 + 0.035f, z1 + 0.15f, 1f)
+        when (kind) {
+            0 -> {
+                paint.box(x0 + 0.08f, y0, z0 + 0.12f, x1 - 0.08f, y0 + 1.45f, z1 - 0.12f, 1f)
+                metals.box(x0 + 0.08f, y0 + 0.35f, z0 + 0.08f, x1 - 0.08f, y0 + 0.48f, z1 - 0.08f, 0.4f)
+                metals.box(x0 + 0.08f, y0 + 0.9f, z0 + 0.08f, x1 - 0.08f, y0 + 1.02f, z1 - 0.08f, 0.4f)
+            }
+            1 -> {
+                crates.box(x0 + 0.15f, y0, z0 + 0.2f, x1 - 0.15f, y0 + 0.72f, z1 - 0.15f, 0.7f)
+                crates.box(x0 + 0.4f, y0 + 0.72f, z0 + 0.45f, x1 - 0.35f, y0 + 1.28f, z1 - 0.4f, 0.55f)
+                metals.box(x0 + 0.12f, y0, z0 + 0.16f, x0 + 0.22f, y0 + 0.72f, z0 + 0.28f, 0.2f)
+                metals.box(x1 - 0.22f, y0, z1 - 0.28f, x1 - 0.12f, y0 + 0.72f, z1 - 0.16f, 0.2f)
+            }
+            2 -> {
+                crates.box(x0 + 0.25f, y0, z0 + 0.35f, x0 + 0.85f, y0 + 0.95f, z0 + 0.95f, 0.4f)
+                crates.box(x0 + 1.05f, y0, z0 + 0.5f, x1 - 0.2f, y0 + 1.05f, z0 + 1.15f, 0.4f)
+                crates.box(x0 + 0.55f, y0, z0 + 1.15f, x0 + 1.2f, y0 + 0.8f, z1 - 0.2f, 0.4f)
+            }
+            3 -> {
+                walls.box(x0 + 0.15f, y0, z0 + 0.35f, x1 - 0.15f, y0 + 1.05f, z1 - 0.25f, 0.8f)
+                walls.box(x0 + 0.35f, y0 + 1.05f, z0 + 0.55f, x0 + 1.15f, y0 + 1.35f, z0 + 1.2f, 0.5f)
+            }
+            else -> {
+                crates.box(x0 + 0.18f, y0, z0 + 0.22f, x1 - 0.18f, y0 + 1.15f, z1 - 0.22f, 0.65f)
+                metals.box(x0 + 0.12f, y0, z0 + 0.16f, x0 + 0.28f, y0 + 1.15f, z0 + 0.32f, 0.2f)
+                metals.box(x1 - 0.28f, y0, z0 + 0.16f, x1 - 0.12f, y0 + 1.15f, z0 + 0.32f, 0.2f)
+                metals.box(x0 + 0.12f, y0, z1 - 0.32f, x0 + 0.28f, y0 + 1.15f, z1 - 0.16f, 0.2f)
+                metals.box(x1 - 0.28f, y0, z1 - 0.32f, x1 - 0.12f, y0 + 1.15f, z1 - 0.16f, 0.2f)
+            }
+        }
+    }
+
+    private fun sandbags(prop: PropBox) {
+        val x0 = prop.minX / 1000f
+        val z0 = prop.minY / 1000f
+        val y0 = prop.minZ / 1000f
+        shade.box(x0 - 0.05f, y0, z0 - 0.05f, x0 + 2.05f, y0 + 0.03f, z0 + 2.05f, 1f)
+        walls.box(x0 + 0.15f, y0, z0 + 0.45f, x0 + 0.85f, y0 + 0.55f, z0 + 1.15f, 0.4f)
+        walls.box(x0 + 0.7f, y0, z0 + 0.7f, x0 + 1.45f, y0 + 0.7f, z0 + 1.4f, 0.4f)
+        walls.box(x0 + 1.2f, y0, z0 + 0.4f, x0 + 1.9f, y0 + 0.5f, z0 + 1.05f, 0.4f)
+        walls.box(x0 + 0.4f, y0 + 0.55f, z0 + 0.6f, x0 + 1.1f, y0 + 0.95f, z0 + 1.2f, 0.35f)
     }
 
     /** Render-only dressing. Does not move a sim cell, so the golden trace stays put. */
@@ -312,12 +408,22 @@ class WorldRenderer(
                         paint.box(cx - 0.28f, floor + 2.25f, cz - 0.04f, cx + 0.28f, floor + 2.7f, cz + 0.06f, 1f)
                     }
                     'a', 'b' -> paint.box(cx - 0.45f, floor + 1.1f, cz - 0.04f, cx + 0.45f, floor + 1.7f, cz + 0.06f, 1f)
-                    'K' -> metals.box(x0, floor + 1.05f, z0, x0 + 2f, floor + 1.12f, z0 + 0.08f, 1f)
-                    '1', '2', '3', '4', '5', '6' ->
+                    'K' -> {
+                        metals.box(x0, floor + 0.95f, z0, x0 + 2f, floor + 1.02f, z0 + 0.08f, 1f)
+                        metals.box(x0, floor + 0.55f, z0, x0 + 2f, floor + 0.62f, z0 + 0.08f, 1f)
+                        metals.box(x0 + 0.1f, floor, z0, x0 + 0.2f, floor + 1.02f, z0 + 0.1f, 1f)
+                        metals.box(x0 + 1.7f, floor, z0, x0 + 1.85f, floor + 1.02f, z0 + 0.1f, 1f)
+                    }
+                    '1', '2', '3', '4', '5', '6' -> {
                         paint.box(x0 + 0.15f, y, z0 + 1.7f, x0 + 1.85f, y + 0.02f, z0 + 1.9f, 1f)
+                        metals.box(x0, floor + 0.9f, z0 + 1.85f, x0 + 0.08f, floor + 0.96f, z0 + 2f, 1f)
+                    }
                 }
             }
         }
+        metals.box(10.15f, 3.2f, 10.15f, 12.15f, 6.1f, 12.2f, 1.2f)
+        metals.box(10.4f, 6.1f, 10.4f, 11.9f, 6.45f, 11.95f, 1f)
+        metals.box(11.0f, 6.45f, 11.0f, 11.2f, 7.4f, 11.25f, 0.3f)
     }
 
     private fun drawActors(draw: DrawState) {
@@ -748,11 +854,11 @@ class WorldRenderer(
                 float wrap = max(dot(n, sun) * 0.5 + 0.5, 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = texture(uTex, vUv).rgb * uTint;
-                vec3 ambient = vec3(0.42, 0.44, 0.48) * mix(0.72, 1.2, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.15, 1.05, 0.92) * (ndl * 1.05 + wrap * 0.35));
+                vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * (ndl * 1.05 + wrap * 0.22));
                 lit += albedo * uEmit;
-                float fog = clamp((vDist - 14.0) / 28.0, 0.0, 0.55);
-                vec3 fogCol = vec3(0.45, 0.50, 0.55);
+                float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
+                vec3 fogCol = vec3(0.55, 0.66, 0.78);
                 fragColor = vec4(mix(lit, fogCol, fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
@@ -790,11 +896,11 @@ class WorldRenderer(
                 float ndl = max(dot(n, sun), 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = texture2D(uTex, vUv).rgb * uTint;
-                vec3 ambient = vec3(0.42, 0.44, 0.48) * mix(0.72, 1.2, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.15, 1.05, 0.92) * ndl);
+                vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * ndl);
                 lit += albedo * uEmit;
-                float fog = clamp((vDist - 14.0) / 28.0, 0.0, 0.55);
-                gl_FragColor = vec4(mix(lit, vec3(0.45, 0.50, 0.55), fog * (1.0 - uEmit)), uAlpha);
+                float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
+                gl_FragColor = vec4(mix(lit, vec3(0.55, 0.66, 0.78), fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
     }
