@@ -33,6 +33,7 @@ object ToneSynth {
         load("shotgun", "audio/pistol.wav")
         load("knife", "audio/reload.wav")
         load("hit", "audio/hit.wav")
+        load("head", "audio/hit.wav")
         load("frag", "audio/boom.wav")
         load("stone", "audio/step.wav")
         load("metal", "audio/step.wav")
@@ -48,7 +49,12 @@ object ToneSynth {
         val clip = clips[key]
         val active = pool
         if (clip != null && active != null) {
-            val rate = if (key == "shotgun") 0.8f else if (key == "smg") 1.2f else 1f
+            val rate = when (key) {
+                "shotgun" -> 0.8f
+                "smg" -> 1.25f
+                "head" -> 1.7f
+                else -> 1f
+            }
             active.play(clip, volume, volume, 1, 0, rate)
             return
         }

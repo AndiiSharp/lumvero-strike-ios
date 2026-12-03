@@ -119,7 +119,15 @@ class WorldRenderer(
     private var skyLoc = 0
     private var vmLoc = 0
     private var actorLoc = 0
-    private lateinit var figure: IndexedMesh
+    private lateinit var figures: List<FigurePose>
+    private lateinit var carried: IndexedMesh
+    private lateinit var vestMesh: IndexedMesh
+    private lateinit var helmMesh: IndexedMesh
+    private var handPt = FloatArray(3)
+    private var headPt = FloatArray(3)
+    private var chestPt = FloatArray(3)
+    private var hitFlash = 0
+    private var scriptedKill = false
     private val death = FloatArray(16)
     private var seenHealth = 100
     private var hurt = 0f
@@ -207,10 +215,11 @@ class WorldRenderer(
         paint.create(); guides.create(); shade.create(); far.create(); skyMesh.create()
         dynamic.create(); hudMesh.create()
         vmGun.create(); vmPoly.create(); vmMag.create(); vmHand.create(); vmSleeve.create(); vmGlow.create()
-        rifleGun = prepareGun(MeshIO.obj(readAsset("models/view-rifle.obj")), 0, true, 1, true, 0.19f, 0.32f, 0.70f, 0.26f, -0.20f, -0.88f)
-        smgGun = prepareGun(MeshIO.obj(readAsset("models/view-smg.obj")), 2, false, 1, false, 0.19f, 0.28f, 0.58f, 0.24f, -0.18f, -0.82f)
-        pistolGun = prepareGun(MeshIO.glb(readAsset("models/view-pistol.glb")), 0, true, 1, false, 0.17f, 0.26f, 0.34f, 0.16f, -0.16f, -0.72f)
-        figure = bakeFigure(MeshIO.obj(readAsset("models/figure.obj")))
+        rifleGun = prepareGun(MeshIO.obj(readAsset("models/view-rifle.obj")), 0, true, 1, true, 0.19f, 0.10f, 0.70f, 0.28f, -0.22f, -0.85f)
+        smgGun = prepareGun(MeshIO.obj(readAsset("models/view-smg.obj")), 2, false, 1, false, 0.19f, 0.08f, 0.58f, 0.26f, -0.20f, -0.80f)
+        pistolGun = prepareGun(MeshIO.glb(readAsset("models/view-pistol.glb")), 0, true, 1, false, 0.17f, 0.08f, 0.34f, 0.18f, -0.18f, -0.70f)
+        loadFigure(readAsset("models/figure.lfig"))
+        carried = carryRifle(MeshIO.obj(readAsset("models/view-rifle.obj")))
         whiteTex = solidTex()
         skyMesh.dome()
         skyMesh.upload()
@@ -233,6 +242,11 @@ class WorldRenderer(
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        val upcoming = FrameGrab.pose()
+        if (upcoming?.name == "board" && !scriptedKill) {
+            session.scriptKill()
+            scriptedKill = true
+        }
         session.onFrameTime(System.nanoTime())
         val draw = session.drawState()
         clock += 0.016f
@@ -240,11 +254,13 @@ class WorldRenderer(
             seenShot = draw.shotSerial
             recoil = 1f
             flash = 1f
+            hitFlash = 5
             if (draw.spark != null) {
                 spark = draw.spark
                 sparkLife = 1f
             }
         }
+        if (hitFlash > 0) hitFlash -= 1
         recoil *= 0.84f
         flash *= 0.72f
         sparkLife *= 0.9f
@@ -260,7 +276,8 @@ class WorldRenderer(
             hurtSide = draw.hurtSide
         }
         seenHealth = draw.health
-        hurt *= 0.94f
+        if (FrameGrab.pose()?.name == "board") hurt = 1f
+        else hurt *= 0.94f
         val aim = when {
             poseNow?.name?.startsWith("ads") == true -> 1f
             else -> (draw.ads.toFloat() / draw.adsTicks.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -394,6 +411,18 @@ class WorldRenderer(
         val cx = w * 0.5f
         val cy = h * 0.5f
         val ads = FrameGrab.pose()?.name?.startsWith("ads") == true
+        if (ads) {
+            val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            ring.style = android.graphics.Paint.Style.STROKE
+            ring.strokeWidth = h * 0.012f
+            ring.color = android.graphics.Color.rgb(18, 18, 20)
+            canvas.drawCircle(cx, cy, h * 0.055f, ring)
+            ring.strokeWidth = h * 0.004f
+            canvas.drawCircle(cx, cy, h * 0.028f, ring)
+            val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            dot.color = android.graphics.Color.rgb(226, 48, 36)
+            canvas.drawCircle(cx, cy, h * 0.007f, dot)
+        }
         if (!ads) {
         val gap = h * 0.012f
         val arm = h * 0.02f
@@ -1209,8 +1238,8 @@ class WorldRenderer(
             val team = if (actor.horde != null) floatArrayOf(0.35f, 0.48f, 0.28f)
                 else if (actor.team == Team.NORDLICHT) floatArrayOf(0.298f, 0.498f, 0.659f)
                 else floatArrayOf(0.886f, 0.341f, 0.118f)
-            val nearShot = sparkLife > 0.2f && kotlin.math.abs(actor.x - spark[0]) < 1.3f && kotlin.math.abs(actor.y - spark[2]) < 1.3f
-            val hit = nearShot || (poseName == "shot" && index == nearest)
+            val nearShot = hitFlash > 0 && kotlin.math.abs(actor.x - spark[0]) < 1.4f && kotlin.math.abs(actor.y - spark[2]) < 1.4f
+            val hit = nearShot
             if (index < death.size) {
                 death[index] = if (actor.alive) death[index] * 0.8f else (death[index] + 0.08f).coerceAtMost(1f)
             }
@@ -1225,10 +1254,30 @@ class WorldRenderer(
             val bob = if (actor.alive && index < walk.size) sin(walk[index]) * 0.03f else 0f
             Matrix.translateM(model, 0, 0f, bob, 0f)
             Matrix.multiplyMM(mvpA, 0, mvp, 0, model, 0)
+            val pose = if (!actor.alive) 0 else if (index < walk.size && walk[index] > 0.35f) {
+                if (sin(walk[index]) > 0f) 1 else 2
+            } else 0
+            val fig = figures[pose.coerceIn(0, figures.lastIndex)]
             GLES20.glUniform1f(actorLoc, 1f)
             bind(whiteTex)
-            if (hit) tint(1f, 0.95f, 0.9f, 1.4f, 1f) else tint(team[0], team[1], team[2], 0f, 1f)
-            figure.draw(mvpLoc, modelLoc, mvpA, model)
+            if (hit) {
+                tint(1f, 0.96f, 0.92f, 1.5f, 1f)
+                fig.body.draw(mvpLoc, modelLoc, mvpA, model)
+                fig.pants.draw(mvpLoc, modelLoc, mvpA, model)
+                fig.head.draw(mvpLoc, modelLoc, mvpA, model)
+            } else {
+                tint(0.22f, 0.23f, 0.24f, 0f, 1f)
+                fig.body.draw(mvpLoc, modelLoc, mvpA, model)
+                tint(0.09f, 0.09f, 0.1f, 0f, 1f)
+                fig.pants.draw(mvpLoc, modelLoc, mvpA, model)
+                tint(0.62f, 0.48f, 0.38f, 0f, 1f)
+                fig.head.draw(mvpLoc, modelLoc, mvpA, model)
+                tint(team[0], team[1], team[2], 0f, 1f)
+                vestMesh.draw(mvpLoc, modelLoc, mvpA, model)
+                helmMesh.draw(mvpLoc, modelLoc, mvpA, model)
+            }
+            tint(0.169f, 0.176f, 0.192f, 0f, 1f)
+            carried.draw(mvpLoc, modelLoc, mvpA, model)
             GLES20.glUniform1f(actorLoc, 0f)
             if (shadows && actor.alive) {
                 dynamic.clear()
@@ -1448,9 +1497,87 @@ class WorldRenderer(
         return ids[0]
     }
 
-    private fun bakeFigure(parts: List<MeshPart>): IndexedMesh {
-        var minX = 1e9f; var minY = 1e9f; var minZ = 1e9f
-        var maxY = -1e9f; var maxX = -1e9f; var maxZ = -1e9f
+    private class FigurePose(val body: IndexedMesh, val pants: IndexedMesh, val head: IndexedMesh)
+
+    private fun loadFigure(bytes: ByteArray) {
+        val bb = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val magic = bb.int
+        if (magic != 0x4749464C) return
+        val poseCount = bb.int
+        val built = ArrayList<FigurePose>()
+        repeat(poseCount) {
+            val vc = bb.int
+            val ic = bb.int
+            val pos = FloatArray(vc * 3)
+            val nrm = FloatArray(vc * 3)
+            for (v in 0 until vc) {
+                pos[v * 3] = bb.float
+                pos[v * 3 + 1] = bb.float
+                pos[v * 3 + 2] = bb.float
+                nrm[v * 3] = bb.float
+                nrm[v * 3 + 1] = bb.float
+                nrm[v * 3 + 2] = bb.float
+            }
+            val part = ByteArray(vc)
+            bb.get(part)
+            val idx = IntArray(ic)
+            for (i in 0 until ic) idx[i] = bb.short.toInt() and 0xFFFF
+            built.add(FigurePose(sliceMesh(pos, nrm, idx, part, 0), sliceMesh(pos, nrm, idx, part, 1), sliceMesh(pos, nrm, idx, part, 2)))
+        }
+        figures = built
+        fun vec() = floatArrayOf(bb.float, bb.float, bb.float)
+        val left = vec()
+        val right = vec()
+        headPt = vec()
+        chestPt = vec()
+        handPt = floatArrayOf((left[0] + right[0]) * 0.5f, (left[1] + right[1]) * 0.5f, (left[2] + right[2]) * 0.5f)
+        vestMesh = boxGpu(chestPt[0], chestPt[1], chestPt[2], 0.2f, 0.2f, 0.14f, floatArrayOf(1f, 1f, 1f), false, false).mesh
+        helmMesh = boxGpu(headPt[0], headPt[1] + 0.02f, headPt[2], 0.13f, 0.09f, 0.14f, floatArrayOf(1f, 1f, 1f), false, false).mesh
+    }
+
+    private fun sliceMesh(pos: FloatArray, nrm: FloatArray, idx: IntArray, part: ByteArray, want: Int): IndexedMesh {
+        val map = HashMap<Int, Int>()
+        val keep = ArrayList<Int>()
+        var t = 0
+        while (t + 2 < idx.size) {
+            val a = idx[t]
+            val b = idx[t + 1]
+            val c = idx[t + 2]
+            val pa = part[a].toInt()
+            val pb = part[b].toInt()
+            val pc = part[c].toInt()
+            if (pa == want || pb == want || pc == want) {
+                keep.add(a); keep.add(b); keep.add(c)
+            }
+            t += 3
+        }
+        val interleaved = FloatArray(keep.size * 8)
+        val index = IntArray(keep.size)
+        var o = 0
+        for (i in keep.indices) {
+            val src = keep[i]
+            val id = map.getOrPut(src) {
+                val at = map.size
+                val p = src * 3
+                val b = at * 8
+                interleaved[b] = pos[p]
+                interleaved[b + 1] = pos[p + 1]
+                interleaved[b + 2] = pos[p + 2]
+                interleaved[b + 3] = nrm[p]
+                interleaved[b + 4] = nrm[p + 1]
+                interleaved[b + 5] = nrm[p + 2]
+                at
+            }
+            index[i] = id
+            o++
+        }
+        val mesh = IndexedMesh()
+        mesh.upload(interleaved.copyOf(map.size * 8), index)
+        return mesh
+    }
+
+    private fun carryRifle(parts: List<MeshPart>): IndexedMesh {
+        var minX = 1e9f; var maxX = -1e9f; var minY = 1e9f; var maxY = -1e9f; var minZ = 1e9f; var maxZ = -1e9f
         for (part in parts) {
             var i = 0
             while (i < part.positions.size) {
@@ -1461,36 +1588,30 @@ class WorldRenderer(
                 i += 3
             }
         }
-        val scale = 1.72f / (maxY - minY).coerceAtLeast(1f)
-        val midX = (minX + maxX) * 0.5f
+        val scale = 0.62f / (maxX - minX).coerceAtLeast(0.001f)
+        val midY = (minY + maxY) * 0.5f
         val midZ = (minZ + maxZ) * 0.5f
-        var verts = 0
-        var inds = 0
-        for (part in parts) {
-            verts += part.positions.size / 3
-            inds += part.indices.size
-        }
-        val interleaved = FloatArray(verts * 8)
-        val index = IntArray(inds)
-        var base = 0
-        var o = 0
+        var count = 0
+        for (part in parts) count += part.indices.size
+        val interleaved = FloatArray(count * 8)
+        val index = IntArray(count)
+        var v = 0
         var ii = 0
         for (part in parts) {
-            val count = part.positions.size / 3
+            val base = v
             var i = 0
             while (i < part.positions.size) {
-                interleaved[o++] = (part.positions[i] - midX) * scale
-                interleaved[o++] = (part.positions[i + 1] - minY) * scale
-                interleaved[o++] = (part.positions[i + 2] - midZ) * scale
-                interleaved[o++] = part.normals[i]
-                interleaved[o++] = part.normals[i + 1]
-                interleaved[o++] = part.normals[i + 2]
-                interleaved[o++] = 0f
-                interleaved[o++] = 0f
+                val o = v * 8
+                interleaved[o] = (part.positions[i] - minX) * scale + handPt[0] - 0.05f
+                interleaved[o + 1] = (part.positions[i + 1] - midY) * scale + handPt[1] + 0.04f
+                interleaved[o + 2] = (part.positions[i + 2] - midZ) * scale + handPt[2]
+                interleaved[o + 3] = 0f
+                interleaved[o + 4] = 1f
+                interleaved[o + 5] = 0f
+                v += 1
                 i += 3
             }
-            for (id in part.indices) index[ii++] = id + base
-            base += count
+            for (id in part.indices) index[ii++] = base + id
         }
         val mesh = IndexedMesh()
         mesh.upload(interleaved, index)

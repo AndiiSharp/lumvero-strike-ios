@@ -7,7 +7,7 @@ Weapon viewmodels are CC0 meshes, renamed to generic files. Quaternius's site no
 | `android/app/src/main/assets/models/view-rifle.obj` | Rifle viewmodel | CC0 | https://opengameart.org/content/simple-low-poly-assault-rifle |
 | `android/app/src/main/assets/models/view-smg.obj` | Compact SMG viewmodel. The upstream file was named `P90.obj`. | CC0 | https://opengameart.org/content/low-poly-animated-guns |
 | `android/app/src/main/assets/models/view-pistol.glb` | Pistol viewmodel, converted from that pack's `Pistol.obj` into glTF 2.0 | CC0 | https://opengameart.org/content/low-poly-animated-guns |
-| `android/app/src/main/assets/models/figure.obj` | Humanoid enemy mesh, converted from `characterMedium.fbx` | CC0 | https://kenney.nl/assets/animated-characters-2 (pack license file: Creative Commons Zero) |
+| `android/app/src/main/assets/models/figure.lfig` | Skinned enemy poses baked from `characterMedium.fbx` plus the pack's Idle and Run clips. Arms on the standing pose are rotated forward in the baker. | CC0 | https://kenney.nl/assets/animated-characters-2 (License.txt: Creative Commons Zero) |
 
 The match rules, maps, and weapon numbers are original. These files are only how the game looks and sounds.
 

@@ -295,6 +295,23 @@ class MatchSession(
         )
     }
 
+    fun scriptKill() {
+        synchronized(lock) {
+            val victim = sim.actors.indices.firstOrNull { i ->
+                i != 0 && sim.actors[i].alive && sim.hostile(0, i)
+            } ?: return
+            sim.kill(0, victim)
+            feed.addFirst("Nordlicht  Ausschaltung")
+            while (feed.size > 4) feed.removeLast()
+            markerKind = 1
+            markerAge = 0
+            val other = sim.actors.indices.firstOrNull { it != 0 && it != victim } ?: victim
+            hurtAge = 0
+            hurtX = sim.actors[other].x
+            hurtY = sim.actors[other].y
+        }
+    }
+
     private fun hurtSide(human: digital.lumvero.strike.core.sim.Actor?): Float {
         if (human == null || hurtAge >= 28) return 0f
         val dx = hurtX - human.x
@@ -393,7 +410,10 @@ class MatchSession(
                     tone = WeaponTable.stats(sim.actors[0].weapons[sim.actors[0].slot]).klass.raw
                     haptic = 18
                 }
-                is SimEvent.Hit -> if (event.shooter == 0) haptic = 12
+                is SimEvent.Hit -> if (event.shooter == 0) {
+                    haptic = 12
+                    tone = if (event.head) "head" else "hit"
+                }
                 is SimEvent.ReloadDone -> if (event.actor == 0) {
                     tone = "knife"
                     haptic = 24
