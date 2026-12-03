@@ -215,9 +215,9 @@ class WorldRenderer(
         paint.create(); guides.create(); shade.create(); far.create(); skyMesh.create()
         dynamic.create(); hudMesh.create()
         vmGun.create(); vmPoly.create(); vmMag.create(); vmHand.create(); vmSleeve.create(); vmGlow.create()
-        rifleGun = prepareGun(MeshIO.obj(readAsset("models/view-rifle.obj")), 0, true, 1, true, 0.19f, 0.10f, 0.70f, 0.28f, -0.22f, -0.85f)
-        smgGun = prepareGun(MeshIO.obj(readAsset("models/view-smg.obj")), 2, false, 1, false, 0.19f, 0.08f, 0.58f, 0.26f, -0.20f, -0.80f)
-        pistolGun = prepareGun(MeshIO.glb(readAsset("models/view-pistol.glb")), 0, true, 1, false, 0.17f, 0.08f, 0.34f, 0.18f, -0.18f, -0.70f)
+        rifleGun = prepareGun(MeshIO.obj(readAsset("models/view-rifle.obj")), 0, true, 1, true, 0.04f, 0.12f, 0.40f, 0.16f, -0.145f, -0.46f)
+        smgGun = prepareGun(MeshIO.obj(readAsset("models/view-smg.obj")), 2, false, 1, false, 0.04f, 0.08f, 0.36f, 0.15f, -0.11f, -0.44f)
+        pistolGun = prepareGun(MeshIO.glb(readAsset("models/view-pistol.glb")), 0, true, 1, false, 0.05f, 0.08f, 0.22f, 0.14f, -0.12f, -0.48f)
         loadFigure(readAsset("models/figure.lfig"))
         carried = carryRifle(MeshIO.obj(readAsset("models/view-rifle.obj")))
         whiteTex = solidTex()
@@ -261,6 +261,11 @@ class WorldRenderer(
             }
         }
         if (hitFlash > 0) hitFlash -= 1
+        if (FrameGrab.pose()?.name == "shot") {
+            flash = 1f
+            hitFlash = 5
+            marker = 1f
+        }
         recoil *= 0.84f
         flash *= 0.72f
         sparkLife *= 0.9f
@@ -581,8 +586,8 @@ class WorldRenderer(
         }
         val zRear = minZ + (maxZ - minZ) * 0.72f
         val zFront = minZ + (maxZ - minZ) * 0.38f
-        val zSight0 = minZ + (maxZ - minZ) * 0.28f
-        val zSight1 = minZ + (maxZ - minZ) * 0.48f
+        val zSight0 = minZ + (maxZ - minZ) * 0.06f
+        val zSight1 = minZ + (maxZ - minZ) * 0.20f
         var rawSight = floatArrayOf(midX, maxY, midZ)
         var rawGrip = floatArrayOf(midX, minY, maxZ)
         var rawGuard = floatArrayOf(midX, minY, midZ)
@@ -772,14 +777,10 @@ class WorldRenderer(
         if (handsFor == kind && vmHand.tris > 0) return
         vmHand.clear(); vmSleeve.clear()
         val g = gun.grip
-        val h = gun.guardPt
-        vmSleeve.limb(0.62f, -0.55f, -0.12f, g[0] + 0.03f, g[1] - 0.03f, g[2] + 0.04f, 0.03f, 0.02f)
-        vmHand.limb(g[0] + 0.03f, g[1] - 0.03f, g[2] + 0.04f, g[0], g[1] + 0.012f, g[2], 0.026f, 0.02f)
-        vmHand.limb(g[0] - 0.02f, g[1] - 0.005f, g[2], g[0] + 0.025f, g[1] + 0.02f, g[2] - 0.01f, 0.016f, 0.014f)
-        vmSleeve.limb(0.0f, -0.52f, -0.16f, h[0] - 0.01f, h[1] - 0.02f, h[2] + 0.03f, 0.028f, 0.018f)
-        vmHand.limb(h[0] - 0.01f, h[1] - 0.02f, h[2] + 0.03f, h[0], h[1] + 0.012f, h[2], 0.022f, 0.016f)
-        vmHand.limb(h[0] - 0.02f, h[1], h[2] - 0.005f, h[0] + 0.02f, h[1] + 0.016f, h[2], 0.014f, 0.012f)
-        vmHand.upload(); vmSleeve.upload()
+        val h = if (kind == "pistol") floatArrayOf(g[0] - 0.01f, g[1] + 0.01f, g[2] - 0.04f) else gun.guardPt
+        vmHand.box(g[0] - 0.012f, g[1] - 0.028f, g[2] - 0.012f, g[0] + 0.026f, g[1] + 0.008f, g[2] + 0.02f, 1f)
+        vmHand.box(h[0] - 0.02f, h[1] - 0.026f, h[2] - 0.016f, h[0] + 0.02f, h[1] + 0.004f, h[2] + 0.02f, 1f)
+        vmHand.upload()
         handsFor = kind
     }
 
@@ -840,8 +841,6 @@ class WorldRenderer(
         GLES20.glUniform1f(vmLoc, 1f)
         bind(whiteTex)
         ensureHands(gun, kind)
-        tint(0.42f, 0.34f, 0.24f, 0f, 1f)
-        vmSleeve.draw(mvpLoc, modelLoc, mvpGun, model)
         for (part in gun.parts) {
             tint(part.color[0], part.color[1], part.color[2], if (part.glow) 1.8f else 0f, 1f)
             if (part.magazine) part.mesh.draw(mvpLoc, modelLoc, mvpMag, tmp)
@@ -1272,7 +1271,8 @@ class WorldRenderer(
                 fig.pants.draw(mvpLoc, modelLoc, mvpA, model)
                 tint(0.62f, 0.48f, 0.38f, 0f, 1f)
                 fig.head.draw(mvpLoc, modelLoc, mvpA, model)
-                tint(team[0], team[1], team[2], 0f, 1f)
+                val bright = if (actor.team == Team.NORDLICHT) floatArrayOf(0.40f, 0.72f, 0.98f) else floatArrayOf(1f, 0.38f, 0.10f)
+                tint(bright[0], bright[1], bright[2], 0.3f, 1f)
                 vestMesh.draw(mvpLoc, modelLoc, mvpA, model)
                 helmMesh.draw(mvpLoc, modelLoc, mvpA, model)
             }
