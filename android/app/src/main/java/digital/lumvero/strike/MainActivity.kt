@@ -48,11 +48,12 @@ class MainActivity : ComponentActivity() {
         }
         val repo = ProfileRepository(applicationContext)
         val capture = intent.getBooleanExtra("lumvero.capture", false)
+        val bench = intent.getBooleanExtra("lumvero.bench", false)
         if (capture) FrameGrab.arm(filesDir)
         setContent {
             StrikeTheme {
                 Box(Modifier.fillMaxSize().background(Ink)) {
-                    Root(repo, capture)
+                    Root(repo, capture || bench)
                 }
             }
         }

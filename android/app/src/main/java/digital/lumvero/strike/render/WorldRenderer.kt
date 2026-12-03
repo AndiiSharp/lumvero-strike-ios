@@ -128,6 +128,7 @@ class WorldRenderer(
     private var headPt = FloatArray(3)
     private var chestPt = FloatArray(3)
     private var hitFlash = 0
+    private var hitUntil = 0L
     private var scriptedKill = false
     private val death = FloatArray(16)
     private var seenHealth = 100
@@ -188,6 +189,9 @@ class WorldRenderer(
     private var perfNs = 0L
     private var perfFrames = 0
     private var perfLogged = false
+    private var lastFrameNs = 0L
+    private val durations = ArrayList<Long>()
+    private val intervals = ArrayList<Long>()
     private var sky = 0
     private var cloth = 0
     private var skin = 0
@@ -265,7 +269,7 @@ class WorldRenderer(
             seenShot = draw.shotSerial
             recoil = 1f
             flash = 1f
-            hitFlash = 5
+            hitUntil = System.nanoTime() + 60_000_000L
             if (draw.spark != null) {
                 spark = draw.spark
                 sparkLife = 1f
@@ -274,7 +278,6 @@ class WorldRenderer(
         if (hitFlash > 0) hitFlash -= 1
         if (FrameGrab.pose()?.name == "shot") {
             flash = 1f
-            hitFlash = 5
             marker = 1f
         }
         recoil *= 0.84f
@@ -362,11 +365,25 @@ class WorldRenderer(
         if (perfStart == 0L) perfStart = frameStart
         perfNs += System.nanoTime() - frameStart
         perfFrames += 1
-        if (!perfLogged && frameStart - perfStart > 60_000_000_000L) {
-            val avgMs = perfNs / perfFrames.toDouble() / 1_000_000.0
-            android.util.Log.i("LumveroPerf", "avg renderer frame ${"%.2f".format(avgMs)} ms over $perfFrames frames")
-            perfLogged = true
+        if (FrameGrab.dir == null) {
+            if (lastFrameNs != 0L) intervals.add(frameStart - lastFrameNs)
+            durations.add(System.nanoTime() - frameStart)
+            if (!perfLogged && frameStart - perfStart > 30_000_000_000L && durations.size > 20) {
+                fun stats(samples: List<Long>): String {
+                    val sorted = samples.sorted()
+                    val avg = samples.average() / 1_000_000.0
+                    val p95 = sorted[(sorted.size * 95 / 100).coerceAtMost(sorted.lastIndex)] / 1_000_000.0
+                    return "avg %.2f ms p95 %.2f ms".format(avg, p95)
+                }
+                val renderer = GLES20.glGetString(GLES20.GL_RENDERER) ?: "unknown"
+                android.util.Log.i(
+                    "LumveroPerf",
+                    "no-readback onDrawFrame ${stats(durations)} interval ${stats(intervals)} frames ${durations.size} renderer $renderer"
+                )
+                perfLogged = true
+            }
         }
+        lastFrameNs = frameStart
     }
 
     private fun drawSky() {
@@ -434,7 +451,21 @@ class WorldRenderer(
         fill.color = android.graphics.Color.argb(230, 232, 228, 218)
         val cx = w * 0.5f
         val cy = h * 0.5f
-        val ads = FrameGrab.pose()?.name?.startsWith("ads") == true
+        val poseName = FrameGrab.pose()?.name
+        if (poseName == "shot") {
+            val mx = w * 0.66f
+            val my = h * 0.70f
+            val radius = h * 0.07f
+            val bloom = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            bloom.shader = android.graphics.RadialGradient(
+                mx, my, radius,
+                intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFF1A8.toInt(), 0x00FFB020),
+                floatArrayOf(0f, 0.28f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(mx, my, radius, bloom)
+        }
+        val ads = poseName?.startsWith("ads") == true
         if (ads) {
             val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             ring.style = android.graphics.Paint.Style.STROKE
@@ -480,7 +511,6 @@ class WorldRenderer(
         text.textAlign = android.graphics.Paint.Align.LEFT
         canvas.drawText("${draw.ammo}  ${draw.reserve}", w * 0.66f, h * 0.90f, text)
         glyph(canvas, gunKind, w * 0.78f, h * 0.875f, h * 0.028f, icon)
-        val poseName = FrameGrab.pose()?.name
         if (marker > 0.05f || poseName == "shot") {
             val mk = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             mk.style = android.graphics.Paint.Style.STROKE
@@ -702,6 +732,10 @@ class WorldRenderer(
         var sightX = sightP[0]
         var sightY = sightP[1]
         if (optic) {
+            val ox = (muzzle[0] + grip[0]) * 0.45f
+            val oy = maxOf(muzzle[1], sightP[1]) + 0.012f
+            val oz = (muzzle[2] + grip[2]) * 0.45f
+            parts.add(boxGpu(ox, oy, oz, 0.016f, 0.012f, 0.026f, floatArrayOf(0.05f, 0.05f, 0.055f), false, false))
             parts.add(ringGpu(sightP[0], sightP[1], sightP[2], 0.011f, 0.0035f))
             parts.add(boxGpu(sightP[0], sightP[1], sightP[2], 0.0035f, 0.0035f, 0.002f, floatArrayOf(1f, 0.16f, 0.12f), false, true))
         }
@@ -1331,11 +1365,11 @@ class WorldRenderer(
             if (index < walk.size) {
                 walk[index] = if (moving && actor.alive) walk[index] + 0.22f else walk[index] * 0.85f
             }
-            val team = if (actor.horde != null) floatArrayOf(0.35f, 0.48f, 0.28f)
-                else if (actor.team == Team.NORDLICHT) floatArrayOf(0.298f, 0.498f, 0.659f)
-                else floatArrayOf(0.886f, 0.341f, 0.118f)
-            val nearShot = hitFlash > 0 && kotlin.math.abs(actor.x - spark[0]) < 1.4f && kotlin.math.abs(actor.y - spark[2]) < 1.4f
-            val hit = nearShot
+            val team = if (actor.horde != null) floatArrayOf(0.45f, 0.85f, 0.25f)
+                else if (actor.team == Team.NORDLICHT) floatArrayOf(0.15f, 0.45f, 1f)
+                else floatArrayOf(1f, 0.38f, 0.05f)
+            val hit = System.nanoTime() < hitUntil && kotlin.math.abs(actor.x - spark[0]) < 1.4f && kotlin.math.abs(actor.y - spark[2]) < 1.4f
+            val wash = if (hit) 0.5f else 0f
             if (index < death.size) {
                 death[index] = if (actor.alive) death[index] * 0.8f else (death[index] + 0.032f).coerceAtMost(1f)
             }
@@ -1376,23 +1410,15 @@ class WorldRenderer(
             }
             GLES20.glUniform1f(actorLoc, 1f)
             bind(whiteTex)
-            if (hit) {
-                tint(1f, 0.96f, 0.92f, 1.5f, 1f)
-                body.draw(mvpLoc, modelLoc, mvpA, model)
-                pants.draw(mvpLoc, modelLoc, mvpA, model)
-                head.draw(mvpLoc, modelLoc, mvpA, model)
-            } else {
-                tint(0.22f, 0.23f, 0.24f, 0f, 1f)
-                body.draw(mvpLoc, modelLoc, mvpA, model)
-                tint(0.09f, 0.09f, 0.1f, 0f, 1f)
-                pants.draw(mvpLoc, modelLoc, mvpA, model)
-                tint(0.62f, 0.48f, 0.38f, 0f, 1f)
-                head.draw(mvpLoc, modelLoc, mvpA, model)
-                val bright = if (actor.team == Team.NORDLICHT) floatArrayOf(0.40f, 0.72f, 0.98f) else floatArrayOf(1f, 0.38f, 0.10f)
-                tint(bright[0], bright[1], bright[2], 0.3f, 1f)
-                vestMesh.draw(mvpLoc, modelLoc, mvpA, model)
-                helmMesh.draw(mvpLoc, modelLoc, mvpA, model)
-            }
+            fun mix(c: Float) = c * (1f - wash) + wash
+            tint(mix(team[0]), mix(team[1]), mix(team[2]), 0.4f, 1f)
+            body.draw(mvpLoc, modelLoc, mvpA, model)
+            vestMesh.draw(mvpLoc, modelLoc, mvpA, model)
+            helmMesh.draw(mvpLoc, modelLoc, mvpA, model)
+            tint(0.08f, 0.08f, 0.09f, 0f, 1f)
+            pants.draw(mvpLoc, modelLoc, mvpA, model)
+            tint(0.62f, 0.48f, 0.38f, 0f, 1f)
+            head.draw(mvpLoc, modelLoc, mvpA, model)
             tint(0.169f, 0.176f, 0.192f, 0f, 1f)
             carried.draw(mvpLoc, modelLoc, mvpA, model)
             GLES20.glUniform1f(actorLoc, 0f)
@@ -1811,7 +1837,7 @@ class WorldRenderer(
         val mvpStar = FloatArray(16)
         val viewModel = FloatArray(16)
         val angles = floatArrayOf(18f, 63f, 121f)
-        val scales = floatArrayOf(0.14f, 0.09f, 0.06f)
+        val scales = floatArrayOf(0.22f, 0.15f, 0.10f)
         for (i in angles.indices) {
             Matrix.setIdentityM(local, 0)
             Matrix.translateM(local, 0, muzzle[0], muzzle[1], muzzle[2])
@@ -2205,19 +2231,16 @@ class WorldRenderer(
                     return;
                 }
                 if (uVm > 0.5) {
-                    vec3 key = normalize(vec3(0.35, 0.85, 0.45));
-                    vec3 rim = normalize(vec3(-0.75, 0.2, -0.15));
+                    vec3 key = normalize(vec3(0.25, 0.85, 0.45));
                     float ndk = max(dot(n, key), 0.0);
-                    float ndr = pow(max(dot(n, rim), 0.0), 1.5);
                     vec3 albedoVm = texture(uTex, vUv).rgb * uTint;
-                    vec3 litVm = albedoVm * (vec3(0.42, 0.42, 0.46) + vec3(0.7, 0.72, 0.78) * ndk);
-                    litVm += vec3(0.25, 0.35, 0.48) * ndr * 0.35;
-                    float edge = pow(1.0 - max(dot(n, normalize(vec3(0.0, 0.25, 0.97))), 0.0), 2.2);
-                    litVm = mix(litVm, litVm + vec3(0.08, 0.09, 0.1), edge);
-                    float spec = pow(max(dot(n, normalize(vec3(0.25, 0.55, 0.8))), 0.0), 18.0);
-                    litVm += vec3(0.75, 0.78, 0.82) * spec * 0.55;
+                    vec3 litVm = albedoVm * (vec3(0.22, 0.22, 0.22) + vec3(0.85, 0.84, 0.80) * ndk);
+                    float edge = pow(1.0 - max(dot(n, normalize(vec3(0.0, 0.15, 0.99))), 0.0), 1.5);
+                    litVm *= mix(1.0, 0.22, edge);
+                    float spec = pow(max(dot(n, normalize(vec3(0.2, 0.45, 0.87))), 0.0), 22.0);
+                    litVm += vec3(0.85, 0.84, 0.80) * spec * 0.45;
                     float muzzle = max(dot(n, normalize(vec3(0.05, 0.0, -1.0))), 0.0);
-                    litVm += vec3(1.0, 0.72, 0.28) * uFlash * muzzle;
+                    litVm += vec3(1.0, 0.86, 0.45) * uFlash * muzzle;
                     litVm += albedoVm * uEmit;
                     fragColor = vec4(litVm, uAlpha);
                     return;
@@ -2291,19 +2314,16 @@ class WorldRenderer(
                     return;
                 }
                 if (uVm > 0.5) {
-                    vec3 key = normalize(vec3(0.35, 0.85, 0.45));
-                    vec3 rim = normalize(vec3(-0.75, 0.2, -0.15));
+                    vec3 key = normalize(vec3(0.25, 0.85, 0.45));
                     float ndk = max(dot(n, key), 0.0);
-                    float ndr = pow(max(dot(n, rim), 0.0), 1.5);
                     vec3 albedoVm = texture2D(uTex, vUv).rgb * uTint;
-                    vec3 litVm = albedoVm * (vec3(0.42, 0.42, 0.46) + vec3(0.7, 0.72, 0.78) * ndk);
-                    litVm += vec3(0.25, 0.35, 0.48) * ndr * 0.35;
-                    float edge = pow(1.0 - max(dot(n, normalize(vec3(0.0, 0.25, 0.97))), 0.0), 2.2);
-                    litVm = mix(litVm, litVm + vec3(0.08, 0.09, 0.1), edge);
-                    float spec = pow(max(dot(n, normalize(vec3(0.25, 0.55, 0.8))), 0.0), 18.0);
-                    litVm += vec3(0.75, 0.78, 0.82) * spec * 0.55;
+                    vec3 litVm = albedoVm * (vec3(0.22, 0.22, 0.22) + vec3(0.85, 0.84, 0.80) * ndk);
+                    float edge = pow(1.0 - max(dot(n, normalize(vec3(0.0, 0.15, 0.99))), 0.0), 1.5);
+                    litVm *= mix(1.0, 0.22, edge);
+                    float spec = pow(max(dot(n, normalize(vec3(0.2, 0.45, 0.87))), 0.0), 22.0);
+                    litVm += vec3(0.85, 0.84, 0.80) * spec * 0.45;
                     float muzzle = max(dot(n, normalize(vec3(0.05, 0.0, -1.0))), 0.0);
-                    litVm += vec3(1.0, 0.72, 0.28) * uFlash * muzzle;
+                    litVm += vec3(1.0, 0.86, 0.45) * uFlash * muzzle;
                     litVm += albedoVm * uEmit;
                     gl_FragColor = vec4(litVm, uAlpha);
                     return;
