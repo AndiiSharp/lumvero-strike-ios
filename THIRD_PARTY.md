@@ -1,5 +1,13 @@
 # Third-party presentation files
 
+Weapon viewmodels are CC0 meshes, renamed to generic files. Quaternius's site now publishes a Quaternius Asset License (not CC0) and the Drive download was quota-blocked, so those packs were not used.
+
+| Path | What | License | Source |
+| --- | --- | --- | --- |
+| `android/app/src/main/assets/models/view-rifle.obj` | Rifle viewmodel | CC0 | https://opengameart.org/content/simple-low-poly-assault-rifle |
+| `android/app/src/main/assets/models/view-smg.obj` | Compact SMG viewmodel. The upstream file was named `P90.obj`. | CC0 | https://opengameart.org/content/low-poly-animated-guns |
+| `android/app/src/main/assets/models/view-pistol.glb` | Pistol viewmodel, converted from that pack's `Pistol.obj` into glTF 2.0 | CC0 | https://opengameart.org/content/low-poly-animated-guns |
+
 The match rules, maps, and weapon numbers are original. These files are only how the game looks and sounds.
 
 | Path | What | License | Source |

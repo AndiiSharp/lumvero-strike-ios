@@ -27,7 +27,7 @@ GPL, Unity Companion, MIT, and ZLIB texts are **not** copied into this repositor
 
 GPL reuse would be acceptable only while the app stays private, non-commercial, and unpublished. This tree does not copy GPL source. If a later change vendors or translates GPL code ([FILE] or a close [PORT]), or if the game is offered to other people, those parts must be replaced or relicensed before any App Store, TestFlight, or public release. The Unity Companion License is even narrower: FPSSample code must not be copied into this project at all. Only [IDEA] level notes were taken, and no Unity asset is included.
 
-MIT and ZLIB would allow a careful file port. None was taken, so those notice obligations are not triggered by copied code. Kenney's Starter Kit FPS also contains CC0 art; none of that art is in this repo. All meshes are procedural boxes generated at runtime. All audio is synthesized. The typeface is the system font.
+MIT and ZLIB would allow a careful file port. None was taken, so those notice obligations are not triggered by copied code. Audio in the Android shell is the CC0 Kenney set listed below. The typeface is the system font.
 
 ## No commercial-genre material
 
@@ -39,6 +39,8 @@ The simulation stays original. These files are presentation only.
 
 | Item | License | Source |
 | --- | --- | --- |
+| `view-rifle.obj` | CC0 | https://opengameart.org/content/simple-low-poly-assault-rifle |
+| `view-smg.obj`, `view-pistol.glb` (from that pack's OBJ, upstream compact file was named P90) | CC0 | https://opengameart.org/content/low-poly-animated-guns |
 | `blaster.glb`, `blaster-repeater.glb` (shipped as `blaster.lmv`, `repeater.lmv`) and `colormap.png` | CC0, as stated in the kit README ("3D Models (CC0 licensed)") | https://github.com/KenneyNL/Starter-Kit-FPS `models/` |
 | `sounds/blaster.ogg`, `blaster_repeater.ogg`, `enemy_hurt.ogg`, `enemy_destroy.ogg`, `walking.ogg`, `weapon_change.ogg` converted to wav | CC0, same Kenney kit | https://github.com/KenneyNL/Starter-Kit-FPS `sounds/` |
 
