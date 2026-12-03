@@ -22,10 +22,12 @@
     <string name="control_look">Look</string>
     <string name="control_fire">Fire</string>
     <string name="btn_ads">Aim</string>
-    <string name="btn_crouch">Duck</string>
+    <string name="btn_crouch">Crouch</string>
     <string name="btn_use">Use</string>
-    <string name="btn_reload">Load</string>
+    <string name="btn_reload">Reload</string>
     <string name="btn_fire">Fire</string>
+    <string name="btn_fire_alt">Second fire</string>
+    <string name="btn_switch">Switch weapon</string>
     <string name="control_crouch">Crouch</string>
     <string name="control_ads">Aim</string>
     <string name="control_reload">Reload</string>

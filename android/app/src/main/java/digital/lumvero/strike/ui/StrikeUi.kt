@@ -50,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -75,7 +77,9 @@ import digital.lumvero.strike.core.weapons.Phase
 import digital.lumvero.strike.core.weapons.RankTable
 import digital.lumvero.strike.core.weapons.Tuning
 import digital.lumvero.strike.core.weapons.UnlockTable
+import digital.lumvero.strike.core.weapons.WeaponClass
 import digital.lumvero.strike.core.weapons.WeaponId
+import digital.lumvero.strike.core.weapons.WeaponTable
 import digital.lumvero.strike.render.WorldRenderer
 import kotlin.math.abs
 import kotlin.math.PI
@@ -383,22 +387,34 @@ private fun MatchChrome(
         if (profile.settings.subtitles && callout != null) {
             Text(calloutName(callout), color = Bone, modifier = Modifier.align(Alignment.Center).padding(top = 80.dp))
         }
-        Text("${frame.health}", color = Bone, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 130.dp, bottom = 18.dp))
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${frame.ammo}  ${frame.reserve}", color = Bone, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Mini(weaponName(frame.weapon), false) { session.setSlot((frame.slot + 1) % 6) }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp, end = 92.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("${frame.health}", color = Bone, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("${frame.ammo}  ${frame.reserve}", color = Bone, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconHold(weaponGlyph(frame.weapon), 46.dp, stringResource(R.string.btn_switch)) {
+                if (it) session.setSlot((frame.slot + 1) % 6)
+            }
         }
         Joystick(Modifier.align(if (profile.settings.leftHand) Alignment.BottomEnd else Alignment.BottomStart)) { x, y -> session.setMove(x, y) }
+        IconHold(
+            "bullet",
+            52.dp,
+            stringResource(R.string.btn_fire_alt),
+            Modifier.align(if (profile.settings.leftHand) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 18.dp)
+        ) { session.setHeld(fire = it) }
         Column(
             Modifier.align(if (profile.settings.leftHand) Alignment.BottomStart else Alignment.BottomEnd),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            RoundHold(stringResource(R.string.btn_ads)) { session.setHeld(ads = it) }
-            RoundHold(stringResource(R.string.btn_crouch)) { session.setHeld(crouch = it) }
-            RoundHold(stringResource(R.string.btn_use)) { session.setHeld(use = it) }
-            RoundHold(stringResource(R.string.btn_reload)) { if (it) session.tapReload() }
-            RoundHold(stringResource(R.string.btn_fire), 76.dp) { session.setHeld(fire = it) }
+            IconHold("cross", 48.dp, stringResource(R.string.btn_ads)) { session.setHeld(ads = it) }
+            IconHold("chevron", 48.dp, stringResource(R.string.btn_crouch)) { session.setHeld(crouch = it) }
+            IconHold("hand", 48.dp, stringResource(R.string.btn_use)) { session.setHeld(use = it) }
+            IconHold("mag", 48.dp, stringResource(R.string.btn_reload)) { if (it) session.tapReload() }
+            IconHold("bullet", 78.dp, stringResource(R.string.btn_fire)) { session.setHeld(fire = it) }
         }
     }
 }
@@ -419,6 +435,79 @@ private fun Joystick(modifier: Modifier, onChange: (Int, Int) -> Unit) {
                 }
             }
     )
+}
+
+private fun weaponGlyph(id: WeaponId): String = when (WeaponTable.stats(id).klass) {
+    WeaponClass.PISTOL, WeaponClass.KNIFE -> "pistol"
+    WeaponClass.SMG -> "smg"
+    else -> "ar"
+}
+
+@Composable
+private fun IconHold(
+    kind: String,
+    diameter: androidx.compose.ui.unit.Dp,
+    description: String,
+    modifier: Modifier = Modifier,
+    onHold: (Boolean) -> Unit
+) {
+    Box(
+        modifier
+            .size(diameter)
+            .semantics { contentDescription = description }
+            .pointerInput(description) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    onHold(true)
+                    drag(down.id) { it.consume() }
+                    onHold(false)
+                }
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.36f))
+            val s = size.minDimension * 0.26f
+            val color = Bone.copy(alpha = 0.85f)
+            val stroke = Stroke(width = size.minDimension * 0.045f)
+            val c = Offset(size.width / 2f, size.height / 2f)
+            when (kind) {
+                "cross" -> {
+                    drawCircle(color, s * 0.45f, c, style = stroke)
+                    drawLine(color, Offset(c.x - s, c.y), Offset(c.x - s * 0.25f, c.y), stroke.width)
+                    drawLine(color, Offset(c.x + s * 0.25f, c.y), Offset(c.x + s, c.y), stroke.width)
+                    drawLine(color, Offset(c.x, c.y - s), Offset(c.x, c.y - s * 0.25f), stroke.width)
+                    drawLine(color, Offset(c.x, c.y + s * 0.25f), Offset(c.x, c.y + s), stroke.width)
+                }
+                "chevron" -> {
+                    drawLine(color, Offset(c.x - s, c.y - s * 0.3f), Offset(c.x, c.y + s * 0.45f), stroke.width)
+                    drawLine(color, Offset(c.x, c.y + s * 0.45f), Offset(c.x + s, c.y - s * 0.3f), stroke.width)
+                }
+                "hand" -> {
+                    drawRoundRect(color, topLeft = Offset(c.x - s * 0.4f, c.y - s * 0.15f), size = androidx.compose.ui.geometry.Size(s * 0.9f, s * 0.7f), style = stroke)
+                    drawLine(color, Offset(c.x - s * 0.2f, c.y - s * 0.15f), Offset(c.x - s * 0.2f, c.y - s * 0.7f), stroke.width)
+                    drawLine(color, Offset(c.x, c.y - s * 0.15f), Offset(c.x, c.y - s * 0.85f), stroke.width)
+                    drawLine(color, Offset(c.x + s * 0.2f, c.y - s * 0.15f), Offset(c.x + s * 0.2f, c.y - s * 0.7f), stroke.width)
+                }
+                "mag" -> drawRoundRect(color, topLeft = Offset(c.x - s * 0.32f, c.y - s * 0.7f), size = androidx.compose.ui.geometry.Size(s * 0.64f, s * 1.4f), style = stroke)
+                "bullet" -> {
+                    drawCircle(color, s * 0.22f, Offset(c.x, c.y - s * 0.35f), style = stroke)
+                    drawLine(color, Offset(c.x, c.y - s * 0.1f), Offset(c.x, c.y + s * 0.7f), stroke.width * 1.6f)
+                }
+                "smg" -> {
+                    drawLine(color, Offset(c.x - s, c.y), Offset(c.x + s, c.y - s * 0.1f), stroke.width)
+                    drawLine(color, Offset(c.x - s * 0.1f, c.y), Offset(c.x, c.y + s * 0.7f), stroke.width)
+                }
+                "pistol" -> {
+                    drawLine(color, Offset(c.x - s * 0.2f, c.y - s * 0.15f), Offset(c.x + s, c.y - s * 0.15f), stroke.width)
+                    drawLine(color, Offset(c.x, c.y - s * 0.15f), Offset(c.x - s * 0.15f, c.y + s * 0.75f), stroke.width)
+                }
+                else -> {
+                    drawLine(color, Offset(c.x - s, c.y + s * 0.05f), Offset(c.x + s, c.y - s * 0.15f), stroke.width)
+                    drawLine(color, Offset(c.x - s * 0.15f, c.y), Offset(c.x - s * 0.05f, c.y + s * 0.65f), stroke.width)
+                }
+            }
+        }
+    }
 }
 
 @Composable

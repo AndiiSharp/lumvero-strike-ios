@@ -45,7 +45,9 @@ data class GrabPose(
     val z: Float,
     val yaw: Float,
     val pitch: Float,
-    val present: Boolean = false
+    val present: Boolean = false,
+    val gun: String = "",
+    val reloadPose: Float = -1f
 )
 
 /** Debug camera tour. Writes PNGs from glReadPixels so a black compositor still yields the real frame. */
@@ -71,14 +73,22 @@ object FrameGrab {
             val floor = map.cells[row * map.width + col].floor / 1000f
             return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch, present)
         }
+        fun shot(col: Int, row: Int, name: String, gun: String, reload: Float): GrabPose {
+            val floor = map.cells[row * map.width + col].floor / 1000f
+            return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, 22f, -4f, true, gun, reload)
+        }
         poses = if (map.id == MapId.WERKHOF) {
             listOf(
                 eye(3, 6, 14f, -5f, "spawn"),
                 eye(6, 8, 22f, -6f, "mid"),
                 eye(17, 9, 214f, -24f, "catwalk"),
                 GrabPose("overview", 16f, 26f, 10f, 62f, -70f),
-                eye(6, 8, 22f, -4f, "hip", true),
-                eye(6, 8, 22f, -4f, "ads", true)
+                shot(6, 8, "hip-ar", "ar", 0f),
+                shot(6, 8, "hip-smg", "smg", 0f),
+                shot(6, 8, "hip-pistol", "pistol", 0f),
+                shot(6, 8, "ads-ar", "ar", 0f),
+                shot(6, 8, "reload", "ar", 0.55f),
+                shot(6, 8, "hud", "ar", 0f)
             )
         } else {
             listOf(
@@ -133,6 +143,11 @@ class WorldRenderer(
     private val hudMesh = StreamMesh()
     private var hudTex = 0
     private val dynamic = StreamMesh()
+    private val vmGun = StreamMesh()
+    private val vmPoly = StreamMesh()
+    private val vmMag = StreamMesh()
+    private val vmHand = StreamMesh()
+    private val vmGlow = StreamMesh()
     private val gun = IndexedMesh()
     private val pistol = IndexedMesh()
     private var wall = 0
@@ -169,8 +184,8 @@ class WorldRenderer(
         GLES20.glDisable(GLES20.GL_CULL_FACE)
         floors.create(); walls.create(); crates.create(); olive.create(); blue.create(); metals.create(); lamps.create()
         paint.create(); guides.create(); shade.create(); far.create(); skyMesh.create()
-        dynamic.create()
-        hudMesh.create()
+        dynamic.create(); hudMesh.create()
+        vmGun.create(); vmPoly.create(); vmMag.create(); vmHand.create(); vmGlow.create()
         skyMesh.dome()
         skyMesh.upload()
         wall = loadTex("tex/wall.png")
@@ -210,7 +225,7 @@ class WorldRenderer(
         val aspect = aspect()
         val poseNow = FrameGrab.pose()
         val aim = when {
-            poseNow?.name == "ads" -> 1f
+            poseNow?.name?.startsWith("ads") == true -> 1f
             else -> (draw.ads.toFloat() / draw.adsTicks.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
         val fovNow = draw.fov * (1f - 0.36f * aim)
@@ -270,7 +285,7 @@ class WorldRenderer(
         tracer(draw, poseNow)
         val showGun = poseNow == null || poseNow.present
         if (showGun) drawWeapon(draw, aspect, aim)
-        if (poseNow?.present == true) drawHud(draw, aim)
+        if (poseNow?.present == true) drawHud(draw, viewGun(draw, poseNow))
         grabFrame()
     }
 
@@ -298,9 +313,8 @@ class WorldRenderer(
     }
 
     private fun tracer(draw: DrawState, pose: GrabPose?) {
-        val target = draw.spark ?: if (pose?.name == "hip") floatArrayOf(eyeX + 8f, eyeY - 0.2f, eyeZ + 3f) else return
-        if (draw.spark == null && pose?.name != "hip") return
-        if (draw.spark != null && flash < 0.15f) return
+        val target = draw.spark ?: return
+        if (flash < 0.15f) return
         dynamic.clear()
         val steps = 10
         for (i in 2 until steps) {
@@ -316,7 +330,7 @@ class WorldRenderer(
         dynamic.draw(mvpLoc, modelLoc, mvp, ident)
     }
 
-    private fun drawHud(draw: DrawState, aim: Float) {
+    private fun drawHud(draw: DrawState, gunKind: String) {
         val vp = IntArray(4)
         GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, vp, 0)
         val w = vp[2]
@@ -333,30 +347,44 @@ class WorldRenderer(
         val pill = android.graphics.RectF(w * 0.38f, h * 0.04f, w * 0.62f, h * 0.11f)
         canvas.drawRoundRect(pill, 28f, 28f, fill)
         text.textAlign = android.graphics.Paint.Align.CENTER
-        canvas.drawText("${draw.health}    ${draw.ammo} / ${draw.reserve}", w * 0.5f, h * 0.09f, text)
-        val aimLabel = if (aim > 0.5f) "ZIEL" else "HUFTE"
-        text.textSize = h * 0.03f
-        canvas.drawText(aimLabel, w * 0.5f, h * 0.15f, text)
+        text.textSize = h * 0.034f
+        canvas.drawText("${draw.scoreNord}    ${draw.clock}    ${draw.scoreSud}", w * 0.5f, h * 0.085f, text)
         fill.style = android.graphics.Paint.Style.STROKE
-        fill.strokeWidth = 3f
-        fill.color = android.graphics.Color.argb(220, 232, 228, 218)
+        fill.strokeWidth = h * 0.0035f
+        fill.color = android.graphics.Color.argb(230, 232, 228, 218)
         val cx = w * 0.5f
-        val cy = h * 0.5f
-        canvas.drawLine(cx - 18f, cy, cx - 6f, cy, fill)
-        canvas.drawLine(cx + 6f, cy, cx + 18f, cy, fill)
-        canvas.drawLine(cx, cy - 18f, cx, cy - 6f, fill)
-        canvas.drawLine(cx, cy + 6f, cx, cy + 18f, fill)
-        fill.style = android.graphics.Paint.Style.FILL
-        fill.color = android.graphics.Color.argb(140, 16, 17, 20)
-        val labels = arrayOf("ZIEL", "DUCK", "NUTZ", "LAD", "FEUER")
-        text.textSize = h * 0.022f
-        for (i in labels.indices) {
-            val by = h * (0.42f + i * 0.1f)
-            canvas.drawCircle(w * 0.93f, by, if (i == 4) h * 0.045f else h * 0.032f, fill)
-            canvas.drawText(labels[i], w * 0.93f, by + h * 0.008f, text)
+        val cy = h * 0.48f
+        val gap = h * 0.012f
+        val arm = h * 0.02f
+        canvas.drawLine(cx - arm - gap, cy, cx - gap, cy, fill)
+        canvas.drawLine(cx + gap, cy, cx + arm + gap, cy, fill)
+        canvas.drawLine(cx, cy - arm - gap, cx, cy - gap, fill)
+        canvas.drawLine(cx, cy + gap, cx, cy + arm + gap, fill)
+        val icon = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        icon.style = android.graphics.Paint.Style.STROKE
+        icon.strokeWidth = h * 0.004f
+        icon.color = android.graphics.Color.argb(100, 232, 228, 218)
+        icon.strokeCap = android.graphics.Paint.Cap.ROUND
+        val kinds = arrayOf("cross", "chevron", "hand", "mag", "bullet")
+        for (i in kinds.indices) {
+            val by = h * (0.38f + i * 0.105f)
+            val rad = if (i == 4) h * 0.055f else h * 0.034f
+            fill.style = android.graphics.Paint.Style.FILL
+            fill.color = android.graphics.Color.argb(if (i == 4) 110 else 90, 16, 17, 20)
+            canvas.drawCircle(w * 0.93f, by, rad, fill)
+            glyph(canvas, kinds[i], w * 0.93f, by, rad * 0.62f, icon)
         }
+        fill.color = android.graphics.Color.argb(80, 16, 17, 20)
+        canvas.drawCircle(w * 0.08f, h * 0.78f, h * 0.055f, fill)
         fill.color = android.graphics.Color.argb(90, 16, 17, 20)
-        canvas.drawCircle(w * 0.08f, h * 0.82f, h * 0.07f, fill)
+        canvas.drawCircle(w * 0.08f, h * 0.64f, h * 0.038f, fill)
+        glyph(canvas, "bullet", w * 0.08f, h * 0.64f, h * 0.022f, icon)
+        text.textSize = h * 0.04f
+        text.textAlign = android.graphics.Paint.Align.RIGHT
+        canvas.drawText("${draw.health}", w * 0.62f, h * 0.90f, text)
+        text.textAlign = android.graphics.Paint.Align.LEFT
+        canvas.drawText("${draw.ammo}  ${draw.reserve}", w * 0.66f, h * 0.90f, text)
+        glyph(canvas, gunKind, w * 0.78f, h * 0.875f, h * 0.028f, icon)
         if (hudTex == 0) {
             val ids = IntArray(1)
             GLES20.glGenTextures(1, ids, 0)
@@ -383,69 +411,172 @@ class WorldRenderer(
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
+    private fun viewGun(draw: DrawState, pose: GrabPose?): String {
+        if (pose != null && pose.gun.isNotEmpty()) return pose.gun
+        val klass = WeaponTable.stats(digital.lumvero.strike.core.weapons.WeaponId.from(draw.weaponRaw)).klass
+        return when (klass) {
+            WeaponClass.PISTOL, WeaponClass.KNIFE -> "pistol"
+            WeaponClass.SMG -> "smg"
+            else -> "ar"
+        }
+    }
+
     private fun drawWeapon(draw: DrawState, aspect: Float, aim: Float) {
         val eye = draw.actors.getOrNull(0)
         if (eye != null && !eye.alive && FrameGrab.pose() == null) return
-        val stats = WeaponTable.stats(digital.lumvero.strike.core.weapons.WeaponId.from(draw.weaponRaw))
-        val klass = stats.klass
-        val mesh = if (klass == WeaponClass.PISTOL || klass == WeaponClass.KNIFE) pistol else gun
-        if (mesh.count == 0) return
+        val pose = FrameGrab.pose()
+        val kind = viewGun(draw, pose)
+        val reloadT = if (pose != null && pose.reloadPose >= 0f) pose.reloadPose
+            else if (draw.reloadTicks <= 0 || draw.reload <= 0) 0f
+            else 1f - draw.reload.toFloat() / draw.reloadTicks.toFloat()
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         val vmProj = FloatArray(16)
         val vmView = FloatArray(16)
-        val vmModel = FloatArray(16)
         val vmMvp = FloatArray(16)
-        val viewFov = 42f - aim * 8f
-        Matrix.perspectiveM(vmProj, 0, viewFov, aspect, 0.02f, 8f)
+        Matrix.perspectiveM(vmProj, 0, 55f, aspect, 0.02f, 8f)
         Matrix.setLookAtM(vmView, 0, 0f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
-        val kick = recoil
-        val sway = if (draw.reduced) 0f else sin(clock * 1.7f) * 0.012f
-        val bob = if (draw.reduced) 0f else sin(clock * 3.1f) * 0.008f
-        val reloadT = if (draw.reloadTicks <= 0 || draw.reload <= 0) 0f
-            else 1f - draw.reload.toFloat() / draw.reloadTicks.toFloat()
-        val dip = if (reloadT <= 0f) 0f else sin(reloadT * Math.PI.toFloat()) * 0.22f
-        val side = if (klass == WeaponClass.PISTOL) 0.18f else if (klass == WeaponClass.SMG) 0.14f else 0.16f
-        Matrix.setIdentityM(vmModel, 0)
-        Matrix.translateM(
-            vmModel, 0,
-            (side + sway) * (1f - aim * 0.55f),
-            -0.08f - kick * 0.03f - dip + bob + aim * 0.02f,
-            -0.42f + kick * 0.04f
-        )
-        Matrix.rotateM(vmModel, 0, -8f - kick * 16f + dip * 40f, 1f, 0f, 0f)
-        Matrix.rotateM(vmModel, 0, 180f + sway * 30f, 0f, 1f, 0f)
-        val scale = when (klass) {
-            WeaponClass.PISTOL -> 0.2f
-            WeaponClass.SMG -> 0.22f
-            else -> 0.26f
+        Matrix.multiplyMM(vmMvp, 0, vmProj, 0, vmView, 0)
+        val kick = recoil * 0.012f
+        val sway = if (draw.reduced) 0f else sin(clock * 1.6f) * 0.004f
+        buildViewmodel(kind, aim, reloadT, kick, sway)
+        vmGun.upload(); vmPoly.upload(); vmMag.upload(); vmHand.upload(); vmGlow.upload()
+        bind(metal)
+        tint(0.62f, 0.64f, 0.66f, 0f, 1f)
+        vmGun.draw(mvpLoc, modelLoc, vmMvp, ident)
+        tint(0.16f, 0.16f, 0.17f, 0f, 1f)
+        bind(cloth)
+        vmPoly.draw(mvpLoc, modelLoc, vmMvp, ident)
+        tint(0.22f, 0.22f, 0.24f, 0f, 1f)
+        bind(metal)
+        vmMag.draw(mvpLoc, modelLoc, vmMvp, ident)
+        tint(0.20f, 0.21f, 0.22f, 0f, 1f)
+        bind(cloth)
+        vmHand.draw(mvpLoc, modelLoc, vmMvp, ident)
+        if (vmGlow.tris > 0) {
+            tint(1f, 0.35f, 0.22f, 1.6f, 1f)
+            bind(metal)
+            vmGlow.draw(mvpLoc, modelLoc, vmMvp, ident)
         }
-        Matrix.scaleM(vmModel, 0, scale, scale, scale)
-        val tmp = FloatArray(16)
-        Matrix.multiplyMM(tmp, 0, vmView, 0, vmModel, 0)
-        Matrix.multiplyMM(vmMvp, 0, vmProj, 0, tmp, 0)
-        val camo = when (draw.camo) {
-            CamoId.FROST -> floatArrayOf(0.75f, 0.85f, 1f)
-            CamoId.EMBER -> floatArrayOf(1f, 0.72f, 0.45f)
-            CamoId.HAZARD -> floatArrayOf(1f, 0.62f, 0.35f)
-            CamoId.BONE -> floatArrayOf(0.95f, 0.93f, 0.88f)
-        }
-        bind(colormap)
-        tint(camo[0], camo[1], camo[2], 0f, 1f)
-        mesh.draw(mvpLoc, modelLoc, vmMvp, vmModel)
-        dynamic.clear()
-        dynamic.box(0.04f, -0.06f, -0.12f, 0.14f, 0.02f, -0.02f, 0.3f)
-        dynamic.box(0.0f, -0.02f, -0.08f, 0.08f, 0.04f, 0.0f, 0.25f)
-        dynamic.upload()
-        bind(skin)
-        tint(0.78f, 0.64f, 0.5f, 0f, 1f)
-        dynamic.draw(mvpLoc, modelLoc, vmMvp, ident)
         if (flash > 0.15f) {
             dynamic.clear()
-            dynamic.box(0.12f, -0.16f, -0.78f, 0.22f, -0.08f, -0.62f, 1f)
+            val muzzle = if (kind == "pistol") Pt(0.01f, -0.02f, -0.62f) else Pt(0.015f, -0.02f, -0.78f)
+            dynamic.box(muzzle.x - 0.02f, muzzle.y - 0.02f, muzzle.z - 0.04f, muzzle.x + 0.02f, muzzle.y + 0.02f, muzzle.z, 1f)
             dynamic.upload()
             tint(1f, 0.85f, 0.45f, 2.5f * flash, 1f)
             bind(metal)
             dynamic.draw(mvpLoc, modelLoc, vmMvp, ident)
+        }
+    }
+
+    private class Pt(val x: Float, val y: Float, val z: Float)
+
+    private fun mixPt(a: Pt, b: Pt, t: Float) = Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
+
+    private fun cube(mesh: StreamMesh, p: Pt, sx: Float, sy: Float, sz: Float) {
+        mesh.box(p.x - sx, p.y - sy, p.z - sz, p.x + sx, p.y + sy, p.z + sz, 0.12f)
+    }
+
+    private fun buildViewmodel(kind: String, aim: Float, reloadT: Float, kick: Float, sway: Float) {
+        vmGun.clear(); vmPoly.clear(); vmMag.clear(); vmHand.clear(); vmGlow.clear()
+        val rear = if (kind == "pistol") Pt(0.20f, -0.07f, -0.42f) else if (kind == "smg") Pt(0.22f, -0.07f, -0.40f) else Pt(0.24f, -0.07f, -0.40f)
+        val front = if (kind == "pistol") Pt(0.05f, -0.03f, -0.58f) else if (kind == "smg") Pt(0.04f, -0.03f, -0.66f) else Pt(0.03f, -0.025f, -0.74f)
+        fun axis(t: Float) = mixPt(rear, front, t)
+        val sight = axis(if (kind == "pistol") 0.25f else 0.34f).let { Pt(it.x, it.y + 0.045f, it.z) }
+        val shiftX = -sight.x * aim + sway
+        val shiftY = -sight.y * aim - kick
+        fun place(p: Pt) = Pt(p.x + shiftX, p.y + shiftY, p.z)
+        fun part(mesh: StreamMesh, t: Float, sx: Float, sy: Float, sz: Float, lift: Float) {
+            val p = axis(t)
+            cube(mesh, place(Pt(p.x, p.y + lift, p.z)), sx, sy, sz)
+        }
+        val magDrop = if (reloadT <= 0f) 0f else kotlin.math.sin(reloadT * Math.PI.toFloat()) * 0.09f
+        if (kind == "pistol") {
+            part(vmGun, 0.35f, 0.018f, 0.02f, 0.055f, 0.01f)
+            part(vmGun, 0.7f, 0.01f, 0.01f, 0.04f, 0.008f)
+            part(vmPoly, 0.2f, 0.016f, 0.045f, 0.02f, -0.03f)
+            part(vmGun, 0.18f, 0.008f, 0.01f, 0.01f, 0.035f)
+            part(vmGun, 0.85f, 0.004f, 0.016f, 0.004f, 0.02f)
+            val grip = place(axis(0.22f))
+            cube(vmMag, Pt(grip.x, grip.y - 0.055f - magDrop, grip.z), 0.012f, 0.028f, 0.014f)
+            glove(place(Pt(grip.x + 0.02f, grip.y - 0.03f, grip.z + 0.01f)), place(Pt(0.30f, -0.16f, -0.28f)), true)
+            glove(place(Pt(grip.x - 0.01f, grip.y - 0.02f, grip.z - 0.03f)), place(Pt(0.18f, -0.16f, -0.36f)), false)
+        } else if (kind == "smg") {
+            part(vmGun, 0.25f, 0.022f, 0.02f, 0.05f, 0.008f)
+            part(vmGun, 0.55f, 0.016f, 0.016f, 0.06f, 0.006f)
+            part(vmGun, 0.85f, 0.012f, 0.012f, 0.025f, 0.004f)
+            part(vmPoly, 0.18f, 0.014f, 0.04f, 0.016f, -0.035f)
+            part(vmGun, 0.22f, 0.006f, 0.012f, 0.008f, 0.032f)
+            val well = place(axis(0.32f))
+            cube(vmMag, Pt(well.x, well.y - 0.07f - magDrop, well.z), 0.014f, 0.05f, 0.016f)
+            glove(place(axis(0.18f).let { Pt(it.x + 0.02f, it.y - 0.04f, it.z) }), place(Pt(0.30f, -0.17f, -0.26f)), true)
+            glove(place(axis(0.6f).let { Pt(it.x, it.y - 0.015f, it.z) }), place(Pt(0.16f, -0.16f, -0.48f)), false)
+        } else {
+            part(vmPoly, 0.06f, 0.02f, 0.028f, 0.045f, -0.005f)
+            part(vmGun, 0.28f, 0.022f, 0.02f, 0.07f, 0.01f)
+            part(vmPoly, 0.22f, 0.012f, 0.04f, 0.014f, -0.04f)
+            part(vmGun, 0.55f, 0.018f, 0.016f, 0.07f, 0.006f)
+            part(vmGun, 0.82f, 0.01f, 0.01f, 0.045f, 0.004f)
+            part(vmGun, 0.96f, 0.014f, 0.014f, 0.012f, 0.002f)
+            part(vmGun, 0.34f, 0.008f, 0.006f, 0.06f, 0.034f)
+            part(vmGun, 0.4f, 0.016f, 0.012f, 0.02f, 0.05f)
+            part(vmGlow, 0.4f, 0.005f, 0.005f, 0.004f, 0.05f)
+            val well = place(axis(0.3f))
+            cube(vmMag, Pt(well.x, well.y - 0.065f - magDrop, well.z), 0.013f, 0.045f, 0.016f)
+            glove(place(axis(0.2f).let { Pt(it.x + 0.018f, it.y - 0.045f, it.z) }), place(Pt(0.32f, -0.18f, -0.24f)), true)
+            glove(place(axis(0.58f).let { Pt(it.x, it.y - 0.012f, it.z) }), place(Pt(0.18f, -0.17f, -0.5f)), false)
+        }
+    }
+
+    private fun glove(palm: Pt, elbow: Pt, primary: Boolean) {
+        cube(vmHand, palm, 0.02f, 0.018f, 0.022f)
+        cube(vmHand, Pt(palm.x, palm.y + 0.012f, palm.z - 0.03f), 0.016f, 0.01f, 0.012f)
+        if (primary) cube(vmHand, Pt(palm.x + 0.02f, palm.y + 0.01f, palm.z), 0.01f, 0.012f, 0.01f)
+        val steps = 4
+        for (i in 1..steps) {
+            val t = i / steps.toFloat()
+            val p = mixPt(palm, elbow, t)
+            val r = 0.016f + t * 0.008f
+            cube(vmHand, p, r, r, r * 1.15f)
+        }
+    }
+
+    private fun glyph(canvas: android.graphics.Canvas, kind: String, x: Float, y: Float, s: Float, paint: android.graphics.Paint) {
+        when (kind) {
+            "cross" -> {
+                canvas.drawCircle(x, y, s * 0.55f, paint)
+                canvas.drawLine(x - s, y, x - s * 0.25f, y, paint)
+                canvas.drawLine(x + s * 0.25f, y, x + s, y, paint)
+                canvas.drawLine(x, y - s, x, y - s * 0.25f, paint)
+                canvas.drawLine(x, y + s * 0.25f, x, y + s, paint)
+            }
+            "chevron" -> {
+                canvas.drawLine(x - s, y - s * 0.35f, x, y + s * 0.45f, paint)
+                canvas.drawLine(x, y + s * 0.45f, x + s, y - s * 0.35f, paint)
+            }
+            "hand" -> {
+                canvas.drawRoundRect(x - s * 0.35f, y - s * 0.2f, x + s * 0.45f, y + s * 0.55f, 6f, 6f, paint)
+                canvas.drawLine(x - s * 0.2f, y - s * 0.2f, x - s * 0.2f, y - s * 0.7f, paint)
+                canvas.drawLine(x, y - s * 0.2f, x, y - s * 0.85f, paint)
+                canvas.drawLine(x + s * 0.2f, y - s * 0.2f, x + s * 0.2f, y - s * 0.7f, paint)
+            }
+            "mag" -> canvas.drawRoundRect(x - s * 0.38f, y - s * 0.7f, x + s * 0.38f, y + s * 0.7f, 4f, 4f, paint)
+            "bullet" -> {
+                canvas.drawCircle(x, y - s * 0.35f, s * 0.28f, paint)
+                canvas.drawRect(x - s * 0.16f, y - s * 0.2f, x + s * 0.16f, y + s * 0.7f, paint)
+            }
+            "smg" -> {
+                canvas.drawLine(x - s, y, x + s * 0.9f, y - s * 0.15f, paint)
+                canvas.drawLine(x - s * 0.2f, y, x - s * 0.05f, y + s * 0.7f, paint)
+            }
+            "pistol" -> {
+                canvas.drawLine(x - s * 0.2f, y - s * 0.2f, x + s, y - s * 0.2f, paint)
+                canvas.drawLine(x, y - s * 0.2f, x - s * 0.15f, y + s * 0.75f, paint)
+            }
+            else -> {
+                canvas.drawLine(x - s, y + s * 0.1f, x + s, y - s * 0.15f, paint)
+                canvas.drawLine(x - s * 0.7f, y + s * 0.1f, x - s * 0.85f, y + s * 0.45f, paint)
+                canvas.drawLine(x - s * 0.15f, y, x - s * 0.05f, y + s * 0.65f, paint)
+            }
         }
     }
 

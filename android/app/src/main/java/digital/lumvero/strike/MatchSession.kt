@@ -97,7 +97,10 @@ data class DrawState(
     val reloadTicks: Int = 90,
     val ammo: Int = 30,
     val reserve: Int = 90,
-    val health: Int = 100
+    val health: Int = 100,
+    val scoreNord: Int = 0,
+    val scoreSud: Int = 0,
+    val clock: String = "0:00"
 )
 
 /**
@@ -161,6 +164,17 @@ class MatchSession(
         digital.lumvero.strike.audio.ToneSynth.attach(context)
         capture(current)
         capture(previous)
+    }
+
+    private fun matchClock(phase: Phase, phaseTick: Int): String {
+        val budget = when (phase) {
+            Phase.FREEZE -> Tuning.freezeTicks
+            Phase.LIVE -> Tuning.liveTicks
+            Phase.RESOLVE -> Tuning.resolveTicks
+            Phase.INTERMISSION -> Tuning.intermissionTicks
+        }
+        val remain = (budget - phaseTick).coerceAtLeast(0) / 60
+        return "%d:%02d".format(remain / 60, remain % 60)
     }
 
     fun setListener(block: (Frame) -> Unit) {
@@ -234,7 +248,10 @@ class MatchSession(
             reloadTicks = stats?.reload ?: 90,
             ammo = human?.mag?.getOrNull(human.slot) ?: 0,
             reserve = human?.reserve?.getOrNull(human.slot) ?: 0,
-            health = human?.health ?: 0
+            health = human?.health ?: 0,
+            scoreNord = sim.scoreNord,
+            scoreSud = sim.scoreSud,
+            clock = matchClock(sim.phase, sim.phaseTick)
         )
     }
 
