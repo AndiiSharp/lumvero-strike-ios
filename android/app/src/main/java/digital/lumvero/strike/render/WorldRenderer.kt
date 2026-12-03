@@ -1,6 +1,8 @@
 package digital.lumvero.strike.render
 
 import android.content.Context
+import digital.lumvero.strike.core.gen.CompiledMap
+import java.io.File
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -35,6 +37,39 @@ import kotlin.math.sin
  * samples are Kenney CC0 (see NOTICE). The sim is not touched from here.
  * [ASSUMPTION] Graphics quality "low" drops blob shadows and lamps. "high" keeps them.
  */
+data class GrabPose(val name: String, val x: Float, val eyeY: Float, val z: Float, val yaw: Float, val pitch: Float)
+
+/** Debug camera tour. Writes PNGs from glReadPixels so a black compositor still yields the real frame. */
+object FrameGrab {
+    @Volatile var dir: File? = null
+    var poses: List<GrabPose> = emptyList()
+    var index: Int = 0
+    var hold: Int = 0
+
+    fun arm(dir: File) {
+        this.dir = dir
+        poses = emptyList()
+        index = 0
+        hold = 0
+        File(dir, "done").delete()
+    }
+
+    fun pose(): GrabPose? = if (dir == null) null else poses.getOrNull(index)
+
+    fun fill(map: CompiledMap) {
+        if (poses.isNotEmpty()) return
+        fun eye(col: Int, row: Int, yaw: Float, pitch: Float, name: String): GrabPose {
+            val floor = map.cells[row * map.width + col].floor / 1000f
+            return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch)
+        }
+        poses = listOf(
+            eye(2, 2, 90f, -8f, "spawn"),
+            eye(8, 4, 0f, -6f, "lanes"),
+            eye(15, 8, 200f, -12f, "ramp")
+        )
+    }
+}
+
 class WorldRenderer(
     private val session: MatchSession,
     private val context: Context
@@ -58,6 +93,8 @@ class WorldRenderer(
     private val crates = StreamMesh()
     private val metals = StreamMesh()
     private val lamps = StreamMesh()
+    private val paint = StreamMesh()
+    private val guides = StreamMesh()
     private val skyMesh = StreamMesh()
     private val dynamic = StreamMesh()
     private val gun = IndexedMesh()
@@ -91,7 +128,7 @@ class WorldRenderer(
         GLES20.glClearColor(0.28f, 0.34f, 0.40f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
-        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create(); skyMesh.create()
+        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create(); paint.create(); guides.create(); skyMesh.create()
         dynamic.create()
         wall = loadTex("tex/wall.png")
         floor = loadTex("tex/floor.png")
@@ -149,6 +186,11 @@ class WorldRenderer(
         bind(wall); walls.draw(mvpLoc, modelLoc, mvp, ident)
         bind(crate); crates.draw(mvpLoc, modelLoc, mvp, ident)
         bind(metal); metals.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.91f, 0.89f, 0.84f, 0.05f, 1f)
+        bind(metal); guides.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.886f, 0.341f, 0.118f, 0.25f, 1f)
+        bind(metal); paint.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(1f, 1f, 1f, 0f, 1f)
         if (draw.quality != "low") {
             tint(1f, 0.62f, 0.28f, 1.4f, 1f)
             bind(metal); lamps.draw(mvpLoc, modelLoc, mvp, ident)
@@ -156,11 +198,12 @@ class WorldRenderer(
         }
         drawActors(draw)
         drawWeapon(draw, aspect)
+        grabFrame()
     }
 
     private fun drawSky() {
         if (skyMesh.tris == 0) {
-            skyMesh.box(-48f, -4f, -48f, 48f, 32f, 48f, 0.03f)
+            skyMesh.box(-48f, -4f, -48f, 48f, 32f, 48f, 160f)
             skyMesh.upload()
         }
         bind(sky)
@@ -214,7 +257,7 @@ class WorldRenderer(
     }
 
     private fun rebuildWorld(draw: DrawState) {
-        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear()
+        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear(); paint.clear(); guides.clear()
         for (prop in session.sim.map.props) {
             if (prop.doorCell >= 0 && draw.openDoors.contains(prop.doorCell)) continue
             val mesh = when (prop.role) {
@@ -236,7 +279,45 @@ class WorldRenderer(
                 lamps.box(x, 2.35f, z, x + 0.16f, 2.55f, z + 0.16f, 1f)
             }
         }
-        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload()
+        dressSlice()
+        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload(); paint.upload(); guides.upload()
+    }
+
+    /** Render-only dressing. Does not move a sim cell, so the golden trace stays put. */
+    private fun dressSlice() {
+        val map = session.sim.map
+        if (map.id != digital.lumvero.strike.core.weapons.MapId.LANGHOF) return
+        val rows = digital.lumvero.strike.core.gen.MapLibrary.langhof.rows
+        for (row in rows.indices) {
+            val line = rows[row]
+            for (col in line.indices) {
+                val ch = line[col]
+                if (ch == '#' || ch == 'c' || ch == 'w') continue
+                val floor = map.cells[row * map.width + col].floor / 1000f
+                val x0 = col * 2f
+                val z0 = row * 2f
+                val y = floor + 0.03f
+                if (col == 2 || col == 8 || col == 14) {
+                    guides.box(x0 + 0.82f, y, z0 + 0.15f, x0 + 1.18f, y + 0.012f, z0 + 1.85f, 1f)
+                }
+                if (row == 4 || row == 10) {
+                    paint.box(x0 + 0.1f, y + 0.01f, z0 + 0.55f, x0 + 1.9f, y + 0.03f, z0 + 0.75f, 1f)
+                    paint.box(x0 + 0.1f, y + 0.01f, z0 + 1.25f, x0 + 1.9f, y + 0.03f, z0 + 1.45f, 1f)
+                }
+                val cx = x0 + 1f
+                val cz = z0 + 1f
+                when (ch) {
+                    '+' -> {
+                        metals.box(cx - 0.08f, floor, cz - 0.08f, cx + 0.08f, floor + 2.6f, cz + 0.08f, 1f)
+                        paint.box(cx - 0.28f, floor + 2.25f, cz - 0.04f, cx + 0.28f, floor + 2.7f, cz + 0.06f, 1f)
+                    }
+                    'a', 'b' -> paint.box(cx - 0.45f, floor + 1.1f, cz - 0.04f, cx + 0.45f, floor + 1.7f, cz + 0.06f, 1f)
+                    'K' -> metals.box(x0, floor + 1.05f, z0, x0 + 2f, floor + 1.12f, z0 + 0.08f, 1f)
+                    '1', '2', '3', '4', '5', '6' ->
+                        paint.box(x0 + 0.15f, y, z0 + 1.7f, x0 + 1.85f, y + 0.02f, z0 + 1.9f, 1f)
+                }
+            }
+        }
     }
 
     private fun drawActors(draw: DrawState) {
@@ -338,6 +419,16 @@ class WorldRenderer(
     }
 
     private fun camera(draw: DrawState) {
+        val pose = FrameGrab.pose()
+        if (pose != null) {
+            val yaw = Math.toRadians(pose.yaw.toDouble())
+            val pitch = Math.toRadians(pose.pitch.toDouble())
+            val fx = cos(yaw).toFloat() * cos(pitch).toFloat()
+            val fz = sin(yaw).toFloat() * cos(pitch).toFloat()
+            val fy = sin(pitch).toFloat()
+            Matrix.setLookAtM(view, 0, pose.x, pose.eyeY, pose.z, pose.x + fx, pose.eyeY + fy, pose.z + fz, 0f, 1f, 0f)
+            return
+        }
         val eye = draw.actors.getOrNull(draw.eyeActor)
         val yawDeg = eye?.yaw ?: 0f
         val pitchDeg = (draw.pitch / 65536f) * 360f
@@ -355,6 +446,46 @@ class WorldRenderer(
         val stand = if (eye?.crouch == true) Tuning.crouchEye else Tuning.standEye
         val ey = (eye?.feet ?: 0f) + stand / 1000f + if (eye?.alive == false) 0.9f else 0f
         Matrix.setLookAtM(view, 0, ex, ey, ez, ex + fx, ey + fz, ez + fy, 0f, 1f, 0f)
+    }
+
+    private fun grabFrame() {
+        val dir = FrameGrab.dir ?: return
+        if (FrameGrab.poses.isEmpty()) FrameGrab.fill(session.sim.map)
+        val pose = FrameGrab.pose() ?: run {
+            if (!File(dir, "done").exists()) File(dir, "done").writeText("ok")
+            return
+        }
+        if (FrameGrab.hold < 12) {
+            FrameGrab.hold++
+            return
+        }
+        val vp = IntArray(4)
+        GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, vp, 0)
+        val w = vp[2]
+        val h = vp[3]
+        if (w < 32 || h < 32) return
+        val buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+        GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
+        val pixels = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val i = ((h - 1 - y) * w + x)
+                val s = (y * w + x) * 4
+                val r = buf.get(s).toInt() and 255
+                val g = buf.get(s + 1).toInt() and 255
+                val b = buf.get(s + 2).toInt() and 255
+                val a = buf.get(s + 3).toInt() and 255
+                pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val bmp = android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        File(dir, pose.name + ".png").outputStream().use {
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        bmp.recycle()
+        FrameGrab.index++
+        FrameGrab.hold = 0
+        if (FrameGrab.pose() == null) File(dir, "done").writeText("ok")
     }
 
     private fun aspect(): Float {
@@ -617,11 +748,11 @@ class WorldRenderer(
                 float wrap = max(dot(n, sun) * 0.5 + 0.5, 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = texture(uTex, vUv).rgb * uTint;
-                vec3 ambient = vec3(0.22, 0.24, 0.28) * mix(0.55, 1.15, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.05, 0.98, 0.88) * (ndl * 0.85 + wrap * 0.25));
+                vec3 ambient = vec3(0.42, 0.44, 0.48) * mix(0.72, 1.2, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.15, 1.05, 0.92) * (ndl * 1.05 + wrap * 0.35));
                 lit += albedo * uEmit;
-                float fog = clamp((vDist - 10.0) / 26.0, 0.0, 1.0);
-                vec3 fogCol = vec3(0.36, 0.41, 0.46);
+                float fog = clamp((vDist - 14.0) / 28.0, 0.0, 0.55);
+                vec3 fogCol = vec3(0.45, 0.50, 0.55);
                 fragColor = vec4(mix(lit, fogCol, fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
@@ -659,11 +790,11 @@ class WorldRenderer(
                 float ndl = max(dot(n, sun), 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = texture2D(uTex, vUv).rgb * uTint;
-                vec3 ambient = vec3(0.22, 0.24, 0.28) * mix(0.55, 1.15, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.05, 0.98, 0.88) * ndl);
+                vec3 ambient = vec3(0.42, 0.44, 0.48) * mix(0.72, 1.2, hemi);
+                vec3 lit = albedo * (ambient + vec3(1.15, 1.05, 0.92) * ndl);
                 lit += albedo * uEmit;
-                float fog = clamp((vDist - 10.0) / 26.0, 0.0, 1.0);
-                gl_FragColor = vec4(mix(lit, vec3(0.36, 0.41, 0.46), fog * (1.0 - uEmit)), uAlpha);
+                float fog = clamp((vDist - 14.0) / 28.0, 0.0, 0.55);
+                gl_FragColor = vec4(mix(lit, vec3(0.45, 0.50, 0.55), fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
     }

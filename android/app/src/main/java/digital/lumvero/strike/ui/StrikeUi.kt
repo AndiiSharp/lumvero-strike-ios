@@ -121,17 +121,8 @@ fun HomeScreen(refused: Boolean, open: (Screen) -> Unit) {
         }
         Text(stringResource(R.string.home_tagline), color = Bone.copy(alpha = 0.75f))
         if (refused) Text(stringResource(R.string.profile_refused), color = Hazard)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeButton(R.string.home_gefecht) { open(Screen.Maps(Mode.GEFECHT)) }
-                ModeButton(R.string.home_freikampf) { open(Screen.Maps(Mode.DEATHMATCH)) }
-                ModeButton(R.string.home_scharf) { open(Screen.Maps(Mode.SCHARF)) }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeButton(R.string.home_objekt) { open(Screen.Maps(Mode.OBJEKT)) }
-                ModeButton(R.string.home_schwarm) { open(Screen.Maps(Mode.SCHWARM)) }
-                ModeButton(R.string.home_tutorial) { open(Screen.Match(Mode.SCHARF, MapId.FIRSTGRAT, true)) }
-            }
+        ModeButton(R.string.home_gefecht) {
+            open(Screen.Match(Mode.GEFECHT, MapId.LANGHOF, false))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Link(R.string.home_loadout) { open(Screen.Loadout) }

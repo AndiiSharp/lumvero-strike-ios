@@ -20,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import digital.lumvero.strike.core.save.ProfileSnapshot
+import digital.lumvero.strike.core.weapons.MapId
+import digital.lumvero.strike.core.weapons.Mode
+import digital.lumvero.strike.render.FrameGrab
 import digital.lumvero.strike.data.ProfileRepository
 import digital.lumvero.strike.ui.AboutScreen
 import digital.lumvero.strike.ui.HomeScreen
@@ -44,10 +47,12 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val repo = ProfileRepository(applicationContext)
+        val capture = intent.getBooleanExtra("lumvero.capture", false)
+        if (capture) FrameGrab.arm(filesDir)
         setContent {
             StrikeTheme {
                 Box(Modifier.fillMaxSize().background(Ink)) {
-                    Root(repo)
+                    Root(repo, capture)
                 }
             }
         }
@@ -55,10 +60,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Root(repo: ProfileRepository) {
+private fun Root(repo: ProfileRepository, capture: Boolean) {
     var profile by remember { mutableStateOf<ProfileSnapshot?>(null) }
     var refused by remember { mutableStateOf(false) }
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var screen by remember {
+        mutableStateOf<Screen>(if (capture) Screen.Match(Mode.GEFECHT, MapId.LANGHOF, false) else Screen.Home)
+    }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         val loaded = repo.load()
