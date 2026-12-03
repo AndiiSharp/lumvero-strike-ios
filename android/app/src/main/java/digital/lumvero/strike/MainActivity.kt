@@ -64,7 +64,7 @@ private fun Root(repo: ProfileRepository, capture: Boolean) {
     var profile by remember { mutableStateOf<ProfileSnapshot?>(null) }
     var refused by remember { mutableStateOf(false) }
     var screen by remember {
-        mutableStateOf<Screen>(if (capture) Screen.Match(Mode.GEFECHT, MapId.LANGHOF, false) else Screen.Home)
+        mutableStateOf<Screen>(if (capture) Screen.Match(Mode.GEFECHT, MapId.WERKHOF, false) else Screen.Home)
     }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {

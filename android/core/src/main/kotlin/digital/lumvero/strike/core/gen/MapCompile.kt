@@ -25,7 +25,8 @@ data class MapCell(
     val floor: Int,
     val walkable: Boolean,
     val door: Boolean,
-    val surface: SurfaceKind
+    val surface: SurfaceKind,
+    val opening: Boolean = false
 )
 
 class CompiledMap(
@@ -85,7 +86,7 @@ object MapCompile {
                 if (parsed.center) centerCell = row * width + col
             }
         }
-        props.addAll(pilasters(cells, width, height))
+        if (source.id != MapId.WERKHOF) props.addAll(pilasters(cells, width, height))
         val waypoints = ArrayList<Waypoint>()
         val cellWaypoint = IntArray(cells.size) { -1 }
         for (index in cells.indices) {
@@ -165,9 +166,15 @@ object MapCompile {
         var pad = false
         var dummy = false
         var center = false
+        var opening = false
         when (ch) {
             '#' -> walk = false
             'c', 'w' -> walk = false
+            'M' -> walk = false
+            'H' -> {
+                walk = false
+                opening = true
+            }
             'd' -> door = true
             'n' -> spawn = Team.NORDLICHT
             's' -> spawn = Team.SUEDWALL
@@ -182,7 +189,7 @@ object MapCompile {
             '1', '2', '3', '4', '5', '6' -> floor = (ch.digitToIntOrNull() ?: 0) * Tuning.rampStep
         }
         return Parsed(
-            MapCell(floor, walk, door, surface),
+            MapCell(floor, walk, door, surface, opening),
             spawn, site, pad, dummy, center, ch.toString()
         )
     }
@@ -195,6 +202,16 @@ object MapCompile {
         }
         when (parsed.kind) {
             "#" -> list.add(box(x, y, 0, size, Tuning.ceiling, true, false, PropRole.WALL, 0, -1))
+            "M" -> list.add(box(x, y, 0, size, Tuning.mediumWall, true, false, PropRole.WALL, 0, -1))
+            "H" -> {
+                list.add(box(x, y, 0, size, Tuning.windowSill, true, true, PropRole.WALL, 0, -1))
+                list.add(
+                    box(
+                        x, y, Tuning.windowHeader, size, Tuning.windowTop - Tuning.windowHeader,
+                        true, false, PropRole.WALL, 0, -1
+                    )
+                )
+            }
             "c" -> list.add(box(x, y, 0, size, Tuning.crateHeight, true, true, PropRole.CRATE, 2, -1))
             "w" -> list.add(box(x, y, 0, size, Tuning.lowHeight, true, true, PropRole.LOW, 2, -1))
             "d" -> list.add(box(x, y, 0, size, Tuning.ceiling, true, false, PropRole.DOOR, 1, cell))

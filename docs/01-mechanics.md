@@ -150,6 +150,20 @@ These are abstract rules learned from public talk about why small arena maps pla
 | Mid control, close quarters | Every lane touches one center room, and that room is at most 6 m across, so the fight is about the room rather than a long angle. | Kernhof |
 | Split level | One of the three lanes is the raised plate. A ground connector and the ramp are the two links between heights. | Bruchhalle |
 | Bay range | A spine with three short side bays. Each bay is its own lane. Stations for the tutorial sit in the bays. Sightlines die at the bay mouth. | Firstgrat |
+| Yard | Three 4–6 m lanes, two cross streets, and a mid plaza. Structures are 2.6 m or 3.2 m. Windows are a sill plus a header, and the hole is open to both the grid sight test and hitscan. A ramp climbs to a balcony. | Werkhof |
+
+### 9.11 Werkhof
+
+Added for the Android slice. The six grids above stay as they are. Werkhof is the only map the Android menu starts.
+
+| Id | Rule |
+| --- | --- |
+| 9.11.1 | The grid lives in `android/core/.../gen/MapLibrary.kt` as `werkhof`. Cell size stays 2000 mm. |
+| 9.11.2 | `H` compiles to two blocking boxes: sill 0–1050 mm and header 2150–3000 mm. Standing eye (1560 mm) clears the hole. Crouch eye (980 mm) does not. The renderer draws those two boxes. The 28 m grid test treats `H` as open, so a window cannot hide a long lane. |
+| 9.11.3 | `M` is one solid box, 2600 mm tall. It blocks movement, hitscan, and the grid sight test. |
+| 9.11.4 | Columns 17 and 18, rows 13 down to 7, are `1`–`6` then `K`, so the ramp is 4 m wide. Floor steps are 400 mm. The balcony is the `K` cells at 2400 mm. Column 16 beside it is a 1 m parapet. |
+| 9.11.5 | Werkhof does not grow pilasters. **[ASSUMPTION]** Collision is the authored boxes, so a shot and a foot meet the same shape the renderer draws. The six older maps still grow pilasters. |
+| 9.11.6 | Raw name `werkhof` is 7 characters, so the PCG sequence is 8, the same index Langhof uses. The golden trace is seed 42, tier 3, human false, Bot-Gefecht, 360 ticks, hash `15149541577533134095` (`0xd23dfbcc8edf950f`). Langhof's hash is unchanged. |
 
 ## 10. Navigation
 

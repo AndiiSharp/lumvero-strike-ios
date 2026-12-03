@@ -17,8 +17,8 @@ object MapRules {
             if (point.row < 0 || point.row >= height || point.col < 0 || point.col >= width) return null
             return rows[point.row][point.col]
         }
-        fun walkable(ch: Char): Boolean = ch !in " #cw" && ch != '#' && ch != 'c' && ch != 'w'
-        fun solid(ch: Char): Boolean = ch == '#' || ch == 'c' || ch == 'w'
+        fun walkable(ch: Char): Boolean = ch !in " #cwMH"
+        fun solid(ch: Char): Boolean = ch == '#' || ch == 'c' || ch == 'w' || ch == 'M'
         fun heightOf(ch: Char): Int {
             val digit = ch.digitToIntOrNull()
             if (digit != null) return digit * 400
@@ -62,7 +62,7 @@ object MapRules {
                 if (ch == 'n') nord.add(GridPoint(col, row))
                 if (ch == 's') sued.add(GridPoint(col, row))
                 if (ch == '+') center = GridPoint(col, row)
-                if (ch == '#') {
+                if (ch == '#' || ch == 'M' || ch == 'H') {
                     for ((dx, dy) in arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
                         val nx = col + dx
                         val ny = row + dy
@@ -161,6 +161,12 @@ object MapRules {
         los: (GridPoint, GridPoint) -> Boolean
     ): List<String> {
         return when (source.id) {
+            MapId.WERKHOF -> {
+                val text = rows.joinToString("")
+                val windows = text.count { it == 'H' }
+                val balcony = text.count { it == 'K' }
+                if (windows >= 4 && text.contains('d') && balcony >= 3) emptyList() else listOf("yard")
+            }
             MapId.LANGHOF -> {
                 if (source.lanes[0].size <= source.lanes[1].size) listOf("long-short")
                 else if (leaks(source.lanes[2], source) == 0) emptyList() else listOf("tunnel")

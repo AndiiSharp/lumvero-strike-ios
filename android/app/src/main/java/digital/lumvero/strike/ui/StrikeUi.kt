@@ -122,7 +122,7 @@ fun HomeScreen(refused: Boolean, open: (Screen) -> Unit) {
         Text(stringResource(R.string.home_tagline), color = Bone.copy(alpha = 0.75f))
         if (refused) Text(stringResource(R.string.profile_refused), color = Hazard)
         ModeButton(R.string.home_gefecht) {
-            open(Screen.Match(Mode.GEFECHT, MapId.LANGHOF, false))
+            open(Screen.Match(Mode.GEFECHT, MapId.WERKHOF, false))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Link(R.string.home_loadout) { open(Screen.Loadout) }
@@ -135,25 +135,9 @@ fun HomeScreen(refused: Boolean, open: (Screen) -> Unit) {
 
 @Composable
 fun MapScreen(mode: Mode, back: () -> Unit, open: (MapId) -> Unit) {
-    val suggested = when (mode) {
-        Mode.GEFECHT -> MapId.KERNHOF
-        Mode.OBJEKT -> MapId.LANGHOF
-        Mode.DEATHMATCH -> MapId.RINGGASSE
-        Mode.SCHWARM -> MapId.TURMWERK
-        Mode.SCHARF -> MapId.FIRSTGRAT
-    }
     Menu(stringResource(R.string.map_pick), back) {
         Text(modeTitle(mode), color = Cold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MapId.entries.take(3).forEach { id ->
-                MapChip(id, id == suggested, Modifier.weight(1f)) { open(id) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MapId.entries.drop(3).forEach { id ->
-                MapChip(id, id == suggested, Modifier.weight(1f)) { open(id) }
-            }
-        }
+        MapChip(MapId.WERKHOF, true, Modifier.fillMaxWidth()) { open(MapId.WERKHOF) }
     }
 }
 
@@ -690,6 +674,7 @@ private fun <T> List<T>.replace(index: Int, value: T): List<T> = mapIndexed { i,
     MapId.KERNHOF -> R.string.map_kernhof
     MapId.BRUCHHALLE -> R.string.map_bruchhalle
     MapId.FIRSTGRAT -> R.string.map_firstgrat
+    MapId.WERKHOF -> R.string.map_werkhof
 })
 
 @Composable private fun weaponName(id: WeaponId): String = stringResource(when (id) {

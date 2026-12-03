@@ -77,7 +77,8 @@ enum class MapId(val raw: String) {
     TURMWERK("turmwerk"),
     KERNHOF("kernhof"),
     BRUCHHALLE("bruchhalle"),
-    FIRSTGRAT("firstgrat")
+    FIRSTGRAT("firstgrat"),
+    WERKHOF("werkhof")
 }
 
 /** Spec 19. Original horde creatures. */

@@ -12,6 +12,7 @@ import digital.lumvero.strike.DrawState
 import digital.lumvero.strike.MatchSession
 import digital.lumvero.strike.core.gen.PropBox
 import digital.lumvero.strike.core.weapons.CamoId
+import digital.lumvero.strike.core.weapons.MapId
 import digital.lumvero.strike.core.weapons.HordeKind
 import digital.lumvero.strike.core.weapons.PaletteId
 import digital.lumvero.strike.core.weapons.PaletteTable
@@ -62,12 +63,21 @@ object FrameGrab {
             val floor = map.cells[row * map.width + col].floor / 1000f
             return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch)
         }
-        poses = listOf(
-            eye(2, 3, 72f, -3f, "spawn"),
-            GrabPose("mid", 13f, 1.62f, 9.1f, 38f, -4f),
-            eye(15, 10, 214f, -9f, "catwalk"),
-            GrabPose("overview", -2.2f, 18f, -2.4f, 46f, -34f)
-        )
+        poses = if (map.id == MapId.WERKHOF) {
+            listOf(
+                eye(3, 6, 14f, -5f, "spawn"),
+                eye(6, 8, 22f, -6f, "mid"),
+                eye(17, 9, 214f, -24f, "catwalk"),
+                GrabPose("overview", 16f, 26f, 10f, 62f, -70f)
+            )
+        } else {
+            listOf(
+                eye(2, 3, 72f, -3f, "spawn"),
+                GrabPose("mid", 13f, 1.62f, 9.1f, 38f, -4f),
+                eye(15, 10, 214f, -9f, "catwalk"),
+                GrabPose("overview", -2.2f, 18f, -2.4f, 46f, -34f)
+            )
+        }
     }
 }
 
@@ -81,6 +91,7 @@ class WorldRenderer(
     private var tintLoc = 0
     private var emitLoc = 0
     private var alphaLoc = 0
+    private var capLoc = 0
     private var texLoc = 0
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
@@ -126,6 +137,7 @@ class WorldRenderer(
         tintLoc = GLES20.glGetUniformLocation(program, "uTint")
         emitLoc = GLES20.glGetUniformLocation(program, "uEmit")
         alphaLoc = GLES20.glGetUniformLocation(program, "uAlpha")
+        capLoc = GLES20.glGetUniformLocation(program, "uCap")
         texLoc = GLES20.glGetUniformLocation(program, "uTex")
         Matrix.setIdentityM(ident, 0)
         GLES20.glClearColor(0.28f, 0.34f, 0.40f, 1f)
@@ -185,10 +197,13 @@ class WorldRenderer(
         if (program == 0) return
         GLES20.glUseProgram(program)
         GLES20.glUniform1i(texLoc, 0)
+        cap(1f)
         tint(0.22f, 0.26f, 0.32f, 0.35f, 1f)
         bind(wall); far.draw(mvpLoc, modelLoc, mvp, ident)
         tint(1f, 1f, 1f, 0f, 1f)
+        cap(0.42f)
         bind(floor); floors.draw(mvpLoc, modelLoc, mvp, ident)
+        cap(1f)
         tint(0.18f, 0.18f, 0.2f, 0f, 1f)
         bind(floor); shade.draw(mvpLoc, modelLoc, mvp, ident)
         tint(1f, 1f, 1f, 0f, 1f)
@@ -319,14 +334,19 @@ class WorldRenderer(
         val y0 = prop.minZ / 1000f
         val y1 = prop.maxZ / 1000f
         walls.box(x0, y0, z0, x1, y1, z1, 2.4f)
-        shade.box(x0 - 0.45f, y0, z0 - 0.45f, x1 + 0.45f, y0 + 0.03f, z1 + 0.45f, 1f)
-        val band = (x0.toInt() + z0.toInt()) % 3 == 0
+        val partial = y0 > 0.25f || (y1 - y0) < 2.2f
+        if (y0 < 0.25f) {
+            shade.box(x0 - 0.45f, y0, z0 - 0.45f, x1 + 0.45f, y0 + 0.03f, z1 + 0.45f, 1f)
+        }
+        val band = !partial && (x0.toInt() + z0.toInt()) % 3 == 0
         if (band) {
             metals.box(x0 - 0.04f, y0 + 1.15f, z0 - 0.04f, x1 + 0.04f, y0 + 1.55f, z1 + 0.04f, 0.6f)
         }
-        val south = z0 > 16f
-        val stripe = if (south) paint else guides
-        stripe.box(x0 - 0.02f, y1 - 0.28f, z0 - 0.02f, x1 + 0.02f, y1 - 0.08f, z1 + 0.02f, 1f)
+        if (!partial || y0 > 1.5f) {
+            val south = z0 > 16f
+            val stripe = if (south) paint else guides
+            stripe.box(x0 - 0.02f, y1 - 0.22f, z0 - 0.02f, x1 + 0.02f, y1 - 0.06f, z1 + 0.02f, 1f)
+        }
     }
 
     private fun cover(prop: PropBox) {
@@ -382,7 +402,11 @@ class WorldRenderer(
     /** Render-only dressing. Does not move a sim cell, so the golden trace stays put. */
     private fun dressSlice() {
         val map = session.sim.map
-        if (map.id != digital.lumvero.strike.core.weapons.MapId.LANGHOF) return
+        if (map.id == MapId.WERKHOF) {
+            dressWerkhof()
+            return
+        }
+        if (map.id != MapId.LANGHOF) return
         val rows = digital.lumvero.strike.core.gen.MapLibrary.langhof.rows
         for (row in rows.indices) {
             val line = rows[row]
@@ -424,6 +448,55 @@ class WorldRenderer(
         metals.box(10.15f, 3.2f, 10.15f, 12.15f, 6.1f, 12.2f, 1.2f)
         metals.box(10.4f, 6.1f, 10.4f, 11.9f, 6.45f, 11.95f, 1f)
         metals.box(11.0f, 6.45f, 11.0f, 11.2f, 7.4f, 11.25f, 0.3f)
+    }
+
+    /** Render-only marks for Werkhof. The boxes that stop a bullet come from the sim. */
+    private fun dressWerkhof() {
+        val map = session.sim.map
+        val rows = digital.lumvero.strike.core.gen.MapLibrary.werkhof.rows
+        for (row in rows.indices) {
+            val line = rows[row]
+            for (col in line.indices) {
+                val ch = line[col]
+                val floor = map.cells[row * map.width + col].floor / 1000f
+                val x0 = col * 2f
+                val z0 = row * 2f
+                val y = floor + 0.03f
+                val cx = x0 + 1f
+                val cz = z0 + 1f
+                if (ch !in "#cwMH" && (col == 3 || col == 8 || col == 13)) {
+                    guides.box(x0 + 0.86f, y, z0 + 0.2f, x0 + 1.14f, y + 0.012f, z0 + 1.8f, 1f)
+                }
+                if ((row == 6 || row == 11) && ch !in "#cwMH") {
+                    paint.box(x0 + 0.12f, y + 0.012f, z0 + 0.42f, x0 + 1.88f, y + 0.03f, z0 + 0.62f, 1f)
+                    paint.box(x0 + 0.12f, y + 0.012f, z0 + 1.38f, x0 + 1.88f, y + 0.03f, z0 + 1.58f, 1f)
+                }
+                when (ch) {
+                    '+' -> {
+                        metals.box(cx - 0.08f, floor, cz - 0.08f, cx + 0.08f, floor + 3.1f, cz + 0.08f, 1f)
+                        paint.box(cx - 0.42f, floor + 2.55f, cz - 0.05f, cx + 0.42f, floor + 3.05f, cz + 0.05f, 1f)
+                        guides.box(cx - 0.05f, floor + 2.55f, cz - 0.42f, cx + 0.05f, floor + 3.05f, cz + 0.42f, 1f)
+                    }
+                    'H' -> {
+                        metals.box(x0, 1.0f, z0, x0 + 2f, 1.05f, z0 + 2f, 0.4f)
+                        metals.box(x0, 2.15f, z0, x0 + 2f, 2.28f, z0 + 2f, 0.4f)
+                    }
+                    'K' -> {
+                        metals.box(x0, floor + 0.9f, z0, x0 + 2f, floor + 0.98f, z0 + 0.08f, 1f)
+                        metals.box(x0, floor + 0.48f, z0, x0 + 2f, floor + 0.56f, z0 + 0.08f, 1f)
+                        metals.box(x0 + 0.08f, floor, z0, x0 + 0.16f, floor + 0.98f, z0 + 0.1f, 1f)
+                        metals.box(x0 + 1.84f, floor, z0, x0 + 1.92f, floor + 0.98f, z0 + 0.1f, 1f)
+                    }
+                    '1', '2', '3', '4', '5', '6' -> {
+                        paint.box(x0 + 0.15f, y, z0 + 1.55f, x0 + 1.85f, y + 0.02f, z0 + 1.78f, 1f)
+                    }
+                    'm' -> metals.box(x0 + 0.25f, y, z0 + 0.25f, x0 + 1.75f, y + 0.02f, z0 + 1.75f, 0.8f)
+                }
+            }
+        }
+        metals.box(12.2f, 2.6f, 6.2f, 14.3f, 4.5f, 8.4f, 1.1f)
+        metals.box(12.55f, 4.5f, 6.55f, 13.95f, 4.85f, 8.05f, 0.8f)
+        metals.box(13.1f, 4.85f, 7.15f, 13.35f, 5.7f, 7.4f, 0.3f)
     }
 
     private fun drawActors(draw: DrawState) {
@@ -609,6 +682,10 @@ class WorldRenderer(
         GLES20.glUniform3f(tintLoc, r, g, b)
         GLES20.glUniform1f(emitLoc, emit)
         GLES20.glUniform1f(alphaLoc, alpha)
+    }
+
+    private fun cap(value: Float) {
+        GLES20.glUniform1f(capLoc, value)
     }
 
     private fun loadTex(path: String): Int {
@@ -843,6 +920,7 @@ class WorldRenderer(
             uniform vec3 uTint;
             uniform float uEmit;
             uniform float uAlpha;
+            uniform float uCap;
             in vec3 vN;
             in vec2 vUv;
             in float vDist;
@@ -853,13 +931,14 @@ class WorldRenderer(
                 float ndl = max(dot(n, sun), 0.0);
                 float wrap = max(dot(n, sun) * 0.5 + 0.5, 0.0);
                 float hemi = n.y * 0.5 + 0.5;
-                vec3 albedo = texture(uTex, vUv).rgb * uTint;
+                vec3 albedo = min(texture(uTex, vUv).rgb * uTint, vec3(uCap));
                 vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
                 vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * (ndl * 1.05 + wrap * 0.22));
-                lit += albedo * uEmit;
+                vec3 mapped = lit / (vec3(1.0) + lit);
+                mapped += albedo * uEmit;
                 float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
                 vec3 fogCol = vec3(0.55, 0.66, 0.78);
-                fragColor = vec4(mix(lit, fogCol, fog * (1.0 - uEmit)), uAlpha);
+                fragColor = vec4(mix(mapped, fogCol, fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
 
@@ -887,6 +966,7 @@ class WorldRenderer(
             uniform vec3 uTint;
             uniform float uEmit;
             uniform float uAlpha;
+            uniform float uCap;
             varying vec3 vN;
             varying vec2 vUv;
             varying float vDist;
@@ -895,12 +975,13 @@ class WorldRenderer(
                 vec3 sun = normalize(vec3(0.45, 0.82, 0.28));
                 float ndl = max(dot(n, sun), 0.0);
                 float hemi = n.y * 0.5 + 0.5;
-                vec3 albedo = texture2D(uTex, vUv).rgb * uTint;
+                vec3 albedo = min(texture2D(uTex, vUv).rgb * uTint, vec3(uCap));
                 vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
                 vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * ndl);
-                lit += albedo * uEmit;
+                vec3 mapped = lit / (vec3(1.0) + lit);
+                mapped += albedo * uEmit;
                 float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
-                gl_FragColor = vec4(mix(lit, vec3(0.55, 0.66, 0.78), fog * (1.0 - uEmit)), uAlpha);
+                gl_FragColor = vec4(mix(mapped, vec3(0.55, 0.66, 0.78), fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
     }

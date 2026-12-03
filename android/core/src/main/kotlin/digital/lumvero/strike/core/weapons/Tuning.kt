@@ -49,6 +49,10 @@ object Tuning {
     const val ceiling: Int = 3200
     const val crateHeight: Int = 1400
     const val lowHeight: Int = 1000
+    const val mediumWall: Int = 2600
+    const val windowSill: Int = 1050
+    const val windowHeader: Int = 2150
+    const val windowTop: Int = 3000
     const val catwalk: Int = 2400
     const val rampStep: Int = 400
     const val floorSlab: Int = 200

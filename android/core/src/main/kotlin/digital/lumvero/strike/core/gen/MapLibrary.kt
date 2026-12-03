@@ -12,7 +12,7 @@ data class MapSource(
     val vertical: List<GridPoint>
 )
 
-/** Spec 9. Six original grids. Pilasters are compiled, not drawn in the text. */
+/** Spec 9. Original grids. Pilasters are compiled for the six older maps, not drawn in the text. */
 object MapLibrary {
     fun source(id: MapId): MapSource = when (id) {
         MapId.LANGHOF -> langhof
@@ -21,6 +21,7 @@ object MapLibrary {
         MapId.KERNHOF -> kernhof
         MapId.BRUCHHALLE -> bruchhalle
         MapId.FIRSTGRAT -> firstgrat
+        MapId.WERKHOF -> werkhof
     }
 
     val all: List<MapSource> = MapId.entries.map { source(it) }
@@ -219,5 +220,48 @@ object MapLibrary {
             gp(8, 8, 9, 8, 10, 8, 11, 8, 12, 8)
         ),
         vertical = gp(2, 4, 2, 5, 2, 6, 2, 7, 2, 8, 2, 9, 2, 10)
+    )
+
+    /**
+     * Spec 9.11. Werkhof is a separate yard, not a rewrite of Langhof.
+     * Cell is 2000 mm. West/mid/east bodies are 2–3 cells (4–6 m); rows 6 and 11
+     * are the cross streets and the middle rows open into the plaza.
+     * `H` is a window: sill 0–1050 mm, header 2150–3000 mm. The gap is open to
+     * hitscan and to the 28 m grid test. `M` is a solid 2600 mm wall.
+     * `1`–`6` then `K` on column 18 is the ramp onto the balcony.
+     * Raw name "werkhof" is 7 characters, so the PCG sequence is 8.
+     * Werkhof does not grow pilasters; collision is these boxes only.
+     */
+    val werkhof = MapSource(
+        id = MapId.WERKHOF,
+        rows = listOf(
+            "#####################",
+            "##nnn################",
+            "##noo################",
+            "##...MM...MM...######",
+            "##..cHHw..Md..w######",
+            "##..wMM..cMH..c######",
+            "##.............######",
+            "##......m......#wKKK#",
+            "##..c...+cc...w#w66K#",
+            "##..wcwwm.....c#w55##",
+            "##.......cHH...#w44##",
+            "##.............#w33##",
+            "##..cHMc..MM..w#w22##",
+            "##...MM...MM.....11##",
+            "############oos######",
+            "############sss######",
+            "#####################"
+        ),
+        lanes = listOf(
+            gp(2, 3, 2, 4, 2, 5, 2, 6, 2, 7, 2, 8, 2, 9, 2, 10, 2, 11, 2, 12, 2, 13),
+            gp(8, 3, 8, 4, 8, 5, 8, 6, 8, 7, 8, 8, 8, 9, 8, 10, 8, 11, 8, 12, 8, 13),
+            gp(12, 3, 12, 4, 12, 5, 12, 6, 12, 7, 12, 8, 12, 9, 12, 10, 12, 11, 12, 12, 12, 13)
+        ),
+        connectors = listOf(
+            gp(2, 6, 3, 6, 4, 6, 5, 6, 6, 6, 7, 6, 8, 6, 9, 6, 10, 6, 11, 6, 12, 6, 13, 6, 14, 6),
+            gp(2, 11, 3, 11, 4, 11, 5, 11, 6, 11, 7, 11, 8, 11, 9, 11, 10, 11, 11, 11, 12, 11, 13, 11, 14, 11)
+        ),
+        vertical = gp(18, 13, 18, 12, 18, 11, 18, 10, 18, 9, 18, 8, 18, 7)
     )
 }

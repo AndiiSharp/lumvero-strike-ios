@@ -141,6 +141,39 @@ class WorldTests {
     }
 
     @Test
+    fun testWerkhofWindowMatchesHitscan() {
+        val source = MapLibrary.source(MapId.WERKHOF)
+        val map = MapCompile.build(source)
+        assertTrue(source.rows.any { it.contains('H') })
+        assertTrue(map.props.none { it.role == digital.lumvero.strike.core.weapons.PropRole.PILASTER })
+        var windows = 0
+        for (row in source.rows.indices) {
+            val line = source.rows[row]
+            for (col in line.indices) {
+                if (line[col] != 'H') continue
+                windows += 1
+                val x = col * Tuning.cell + Tuning.cell / 2
+                val y = row * Tuning.cell + Tuning.cell / 2
+                fun blocked(z: Int): Boolean = map.props.any { prop ->
+                    prop.blocks && x >= prop.minX && x <= prop.maxX &&
+                        y >= prop.minY && y <= prop.maxY && z >= prop.minZ && z <= prop.maxZ
+                }
+                assertTrue(blocked(Tuning.crouchEye))
+                assertFalse(blocked(Tuning.standEye))
+                assertTrue(blocked(Tuning.windowHeader + 40))
+            }
+        }
+        assertTrue(windows >= 4)
+        val balcony = source.rows.indices.firstNotNullOf { row ->
+            val col = source.rows[row].indexOf('K')
+            if (col >= 0) map.cellWaypoint[row * map.width + col] else null
+        }
+        val path = AStar.path(map.waypoints, map.spawnsNord[0], balcony) { true }
+        assertTrue(path.isNotEmpty())
+        assertTrue(map.waypoints[balcony].z == Tuning.catwalk)
+    }
+
+    @Test
     fun testPathAroundWall() {
         val map = MapCompile.build(MapLibrary.source(MapId.LANGHOF))
         val start = map.spawnsNord[0]
@@ -386,8 +419,35 @@ class MatchTests {
         assertEquals(first, run())
         assertEquals(first.toString(16), Golden.trace, first)
     }
+
+    /**
+     * Werkhof, seed 42, tier 3, human false, Bot-Gefecht, 360 ticks.
+     * Raw "werkhof" is 7 characters, so the PCG stream is sequence 8, the same
+     * index Langhof uses. The grid is different, so this hash is not Langhof's.
+     * An iOS port reproduces it by compiling the same grid and stepping the same sim.
+     */
+    @Test
+    fun testWerkhofTrace() {
+        fun run(): ULong {
+            val sim = MatchSim(
+                MatchConfig(
+                    mode = Mode.GEFECHT,
+                    map = MapId.WERKHOF,
+                    tier = 3,
+                    seed = Tuning.goldenSeed,
+                    human = false
+                )
+            )
+            repeat(Tuning.goldenTicks) { sim.step(PlayerInput.idle) }
+            return sim.trace
+        }
+        val first = run()
+        assertEquals(first, run())
+        assertEquals(first.toString(16), Golden.werkhof, first)
+    }
 }
 
 object Golden {
     const val trace: ULong = 2_138_762_608_738_136_477uL
+    const val werkhof: ULong = 15_149_541_577_533_134_095uL
 }

@@ -33,6 +33,8 @@ The grids are in `strike/Core/Gen/MapLibrary.swift`. `MapRules` fails a map that
 
 No layout, landmark, name, or callout from a commercial map is used. The shapes were written for these rules. They are not traces.
 
+Werkhof is a seventh grid, only in the Android core. The six Swift grids are unchanged. Its theme check requires windows, a door, and a balcony. The name is original. The Android menu starts this map and no other.
+
 ## Modes
 
 Bot-Gefecht, Objekt, Freikampf (deathmatch), Schwarmnacht, Scharfschütze. Schwarmnacht uses Huscher, Klopfer, and Wälzer. Wave size is `4 + (n - 1) * 2`. Between waves the only change is a primary that XP already unlocked. There is no currency and no campaign.
