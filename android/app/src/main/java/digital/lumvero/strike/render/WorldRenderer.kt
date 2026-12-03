@@ -38,7 +38,15 @@ import kotlin.math.sin
  * samples are Kenney CC0 (see NOTICE). The sim is not touched from here.
  * [ASSUMPTION] Graphics quality "low" drops blob shadows and lamps. "high" keeps them.
  */
-data class GrabPose(val name: String, val x: Float, val eyeY: Float, val z: Float, val yaw: Float, val pitch: Float)
+data class GrabPose(
+    val name: String,
+    val x: Float,
+    val eyeY: Float,
+    val z: Float,
+    val yaw: Float,
+    val pitch: Float,
+    val present: Boolean = false
+)
 
 /** Debug camera tour. Writes PNGs from glReadPixels so a black compositor still yields the real frame. */
 object FrameGrab {
@@ -59,16 +67,18 @@ object FrameGrab {
 
     fun fill(map: CompiledMap) {
         if (poses.isNotEmpty()) return
-        fun eye(col: Int, row: Int, yaw: Float, pitch: Float, name: String): GrabPose {
+        fun eye(col: Int, row: Int, yaw: Float, pitch: Float, name: String, present: Boolean = false): GrabPose {
             val floor = map.cells[row * map.width + col].floor / 1000f
-            return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch)
+            return GrabPose(name, (col + 0.5f) * 2f, floor + 1.56f, (row + 0.5f) * 2f, yaw, pitch, present)
         }
         poses = if (map.id == MapId.WERKHOF) {
             listOf(
                 eye(3, 6, 14f, -5f, "spawn"),
                 eye(6, 8, 22f, -6f, "mid"),
                 eye(17, 9, 214f, -24f, "catwalk"),
-                GrabPose("overview", 16f, 26f, 10f, 62f, -70f)
+                GrabPose("overview", 16f, 26f, 10f, 62f, -70f),
+                eye(6, 8, 22f, -4f, "hip", true),
+                eye(6, 8, 22f, -4f, "ads", true)
             )
         } else {
             listOf(
@@ -92,17 +102,27 @@ class WorldRenderer(
     private var emitLoc = 0
     private var alphaLoc = 0
     private var capLoc = 0
+    private var skyLoc = 0
+    private var camLoc = 0
     private var texLoc = 0
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
     private val ident = FloatArray(16)
+    private val skyModel = FloatArray(16)
+    private val skyMvp = FloatArray(16)
+    private var eyeX = 0f
+    private var eyeY = 2f
+    private var eyeZ = 0f
     private var doorKey = "\u0000"
     private var lastFov = -1f
+    private var lastAspect = 0f
     private val floors = StreamMesh()
     private val walls = StreamMesh()
     private val crates = StreamMesh()
+    private val olive = StreamMesh()
+    private val blue = StreamMesh()
     private val metals = StreamMesh()
     private val lamps = StreamMesh()
     private val paint = StreamMesh()
@@ -110,6 +130,8 @@ class WorldRenderer(
     private val shade = StreamMesh()
     private val far = StreamMesh()
     private val skyMesh = StreamMesh()
+    private val hudMesh = StreamMesh()
+    private var hudTex = 0
     private val dynamic = StreamMesh()
     private val gun = IndexedMesh()
     private val pistol = IndexedMesh()
@@ -138,14 +160,19 @@ class WorldRenderer(
         emitLoc = GLES20.glGetUniformLocation(program, "uEmit")
         alphaLoc = GLES20.glGetUniformLocation(program, "uAlpha")
         capLoc = GLES20.glGetUniformLocation(program, "uCap")
+        skyLoc = GLES20.glGetUniformLocation(program, "uSky")
+        camLoc = GLES20.glGetUniformLocation(program, "uCam")
         texLoc = GLES20.glGetUniformLocation(program, "uTex")
         Matrix.setIdentityM(ident, 0)
-        GLES20.glClearColor(0.28f, 0.34f, 0.40f, 1f)
+        GLES20.glClearColor(0.36f, 0.62f, 0.92f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
-        floors.create(); walls.create(); crates.create(); metals.create(); lamps.create()
-        paint.create(); guides.create(); shade.create(); far.create()
+        floors.create(); walls.create(); crates.create(); olive.create(); blue.create(); metals.create(); lamps.create()
+        paint.create(); guides.create(); shade.create(); far.create(); skyMesh.create()
         dynamic.create()
+        hudMesh.create()
+        skyMesh.dome()
+        skyMesh.upload()
         wall = loadTex("tex/wall.png")
         floor = loadTex("tex/floor.png")
         crate = loadTex("tex/crate.png")
@@ -181,9 +208,16 @@ class WorldRenderer(
         flash *= 0.72f
         sparkLife *= 0.9f
         val aspect = aspect()
-        if (draw.fov.toFloat() != lastFov) {
-            lastFov = draw.fov.toFloat()
-            Matrix.perspectiveM(proj, 0, lastFov, aspect, 0.06f, 90f)
+        val poseNow = FrameGrab.pose()
+        val aim = when {
+            poseNow?.name == "ads" -> 1f
+            else -> (draw.ads.toFloat() / draw.adsTicks.coerceAtLeast(1)).coerceIn(0f, 1f)
+        }
+        val fovNow = draw.fov * (1f - 0.36f * aim)
+        if (fovNow != lastFov || aspect != lastAspect) {
+            lastFov = fovNow
+            lastAspect = aspect
+            Matrix.perspectiveM(proj, 0, lastFov, aspect, 0.06f, 180f)
         }
         val doors = draw.openDoors.joinToString(",")
         if (doors != doorKey) {
@@ -192,28 +226,40 @@ class WorldRenderer(
         }
         camera(draw)
         Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
-        GLES20.glClearColor(0.55f, 0.70f, 0.86f, 1f)
+        GLES20.glClearColor(0.36f, 0.62f, 0.92f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
         GLES20.glUseProgram(program)
         GLES20.glUniform1i(texLoc, 0)
+        GLES20.glUniform3f(camLoc, eyeX, eyeY, eyeZ)
+        drawSky()
+        Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
         cap(1f)
-        tint(0.22f, 0.26f, 0.32f, 0.35f, 1f)
+        sky(0f)
+        tint(0.42f, 0.46f, 0.52f, 0f, 1f)
         bind(wall); far.draw(mvpLoc, modelLoc, mvp, ident)
         tint(1f, 1f, 1f, 0f, 1f)
-        cap(0.42f)
+        cap(0.86f)
         bind(floor); floors.draw(mvpLoc, modelLoc, mvp, ident)
         cap(1f)
-        tint(0.18f, 0.18f, 0.2f, 0f, 1f)
-        bind(floor); shade.draw(mvpLoc, modelLoc, mvp, ident)
+        decals {
+            tint(0.42f, 0.40f, 0.36f, 0f, 1f)
+            bind(floor); shade.draw(mvpLoc, modelLoc, mvp, ident)
+            tint(0.90f, 0.88f, 0.82f, 0f, 1f)
+            bind(metal); guides.draw(mvpLoc, modelLoc, mvp, ident)
+            tint(0.886f, 0.341f, 0.118f, 0.15f, 1f)
+            bind(metal); paint.draw(mvpLoc, modelLoc, mvp, ident)
+        }
         tint(1f, 1f, 1f, 0f, 1f)
         bind(wall); walls.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.86f, 0.62f, 0.36f, 0f, 1f)
         bind(crate); crates.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.42f, 0.46f, 0.24f, 0f, 1f)
+        bind(metal); olive.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.16f, 0.26f, 0.42f, 0f, 1f)
+        bind(metal); blue.draw(mvpLoc, modelLoc, mvp, ident)
+        tint(0.78f, 0.80f, 0.82f, 0f, 1f)
         bind(metal); metals.draw(mvpLoc, modelLoc, mvp, ident)
-        tint(0.91f, 0.89f, 0.84f, 0.05f, 1f)
-        bind(metal); guides.draw(mvpLoc, modelLoc, mvp, ident)
-        tint(0.886f, 0.341f, 0.118f, 0.25f, 1f)
-        bind(metal); paint.draw(mvpLoc, modelLoc, mvp, ident)
         tint(1f, 1f, 1f, 0f, 1f)
         if (draw.quality != "low") {
             tint(1f, 0.62f, 0.28f, 1.4f, 1f)
@@ -221,26 +267,127 @@ class WorldRenderer(
             tint(1f, 1f, 1f, 0f, 1f)
         }
         drawActors(draw)
-        if (FrameGrab.pose() == null) drawWeapon(draw, aspect)
+        tracer(draw, poseNow)
+        val showGun = poseNow == null || poseNow.present
+        if (showGun) drawWeapon(draw, aspect, aim)
+        if (poseNow?.present == true) drawHud(draw, aim)
         grabFrame()
     }
 
     private fun drawSky() {
-        if (skyMesh.tris == 0) {
-            skyMesh.box(-48f, -4f, -48f, 48f, 32f, 48f, 160f)
-            skyMesh.upload()
-        }
-        bind(sky)
-        tint(1f, 1f, 1f, 1f, 1f)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthMask(false)
+        sky(1f)
+        tint(1f, 1f, 1f, 0f, 1f)
+        cap(1f)
         skyMesh.draw(mvpLoc, modelLoc, mvp, ident)
+        sky(0f)
         GLES20.glDepthMask(true)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
 
-    private fun drawWeapon(draw: DrawState, aspect: Float) {
-        val eye = draw.actors.getOrNull(0) ?: return
-        if (!eye.alive) return
-        val klass = WeaponTable.stats(digital.lumvero.strike.core.weapons.WeaponId.from(draw.weaponRaw)).klass
+    private fun sky(value: Float) {
+        GLES20.glUniform1f(skyLoc, value)
+    }
+
+    private fun decals(block: () -> Unit) {
+        GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL)
+        GLES20.glPolygonOffset(-1.5f, -3f)
+        block()
+        GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
+    }
+
+    private fun tracer(draw: DrawState, pose: GrabPose?) {
+        val target = draw.spark ?: if (pose?.name == "hip") floatArrayOf(eyeX + 8f, eyeY - 0.2f, eyeZ + 3f) else return
+        if (draw.spark == null && pose?.name != "hip") return
+        if (draw.spark != null && flash < 0.15f) return
+        dynamic.clear()
+        val steps = 10
+        for (i in 2 until steps) {
+            val t = i / steps.toFloat()
+            val x = eyeX + (target[0] - eyeX) * t
+            val y = eyeY + (target[1] - eyeY) * t
+            val z = eyeZ + (target[2] - eyeZ) * t
+            dynamic.box(x - 0.035f, y - 0.035f, z - 0.035f, x + 0.035f, y + 0.035f, z + 0.035f, 1f)
+        }
+        dynamic.upload()
+        tint(1f, 0.72f, 0.28f, 2.4f, 1f)
+        bind(metal)
+        dynamic.draw(mvpLoc, modelLoc, mvp, ident)
+    }
+
+    private fun drawHud(draw: DrawState, aim: Float) {
+        val vp = IntArray(4)
+        GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, vp, 0)
+        val w = vp[2]
+        val h = vp[3]
+        if (w < 32 || h < 32) return
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        text.color = android.graphics.Color.rgb(232, 228, 218)
+        text.textSize = h * 0.045f
+        text.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        fill.color = android.graphics.Color.argb(150, 16, 17, 20)
+        val pill = android.graphics.RectF(w * 0.38f, h * 0.04f, w * 0.62f, h * 0.11f)
+        canvas.drawRoundRect(pill, 28f, 28f, fill)
+        text.textAlign = android.graphics.Paint.Align.CENTER
+        canvas.drawText("${draw.health}    ${draw.ammo} / ${draw.reserve}", w * 0.5f, h * 0.09f, text)
+        val aimLabel = if (aim > 0.5f) "ZIEL" else "HUFTE"
+        text.textSize = h * 0.03f
+        canvas.drawText(aimLabel, w * 0.5f, h * 0.15f, text)
+        fill.style = android.graphics.Paint.Style.STROKE
+        fill.strokeWidth = 3f
+        fill.color = android.graphics.Color.argb(220, 232, 228, 218)
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        canvas.drawLine(cx - 18f, cy, cx - 6f, cy, fill)
+        canvas.drawLine(cx + 6f, cy, cx + 18f, cy, fill)
+        canvas.drawLine(cx, cy - 18f, cx, cy - 6f, fill)
+        canvas.drawLine(cx, cy + 6f, cx, cy + 18f, fill)
+        fill.style = android.graphics.Paint.Style.FILL
+        fill.color = android.graphics.Color.argb(140, 16, 17, 20)
+        val labels = arrayOf("ZIEL", "DUCK", "NUTZ", "LAD", "FEUER")
+        text.textSize = h * 0.022f
+        for (i in labels.indices) {
+            val by = h * (0.42f + i * 0.1f)
+            canvas.drawCircle(w * 0.93f, by, if (i == 4) h * 0.045f else h * 0.032f, fill)
+            canvas.drawText(labels[i], w * 0.93f, by + h * 0.008f, text)
+        }
+        fill.color = android.graphics.Color.argb(90, 16, 17, 20)
+        canvas.drawCircle(w * 0.08f, h * 0.82f, h * 0.07f, fill)
+        if (hudTex == 0) {
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            hudTex = ids[0]
+        }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, hudTex)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+        bmp.recycle()
+        if (hudMesh.tris == 0) {
+            hudMesh.screen()
+            hudMesh.upload()
+        }
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        sky(0f)
+        cap(1f)
+        tint(1f, 1f, 1f, 4f, 1f)
+        bind(hudTex)
+        hudMesh.draw(mvpLoc, modelLoc, ident, ident)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+    }
+
+    private fun drawWeapon(draw: DrawState, aspect: Float, aim: Float) {
+        val eye = draw.actors.getOrNull(0)
+        if (eye != null && !eye.alive && FrameGrab.pose() == null) return
+        val stats = WeaponTable.stats(digital.lumvero.strike.core.weapons.WeaponId.from(draw.weaponRaw))
+        val klass = stats.klass
         val mesh = if (klass == WeaponClass.PISTOL || klass == WeaponClass.KNIFE) pistol else gun
         if (mesh.count == 0) return
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
@@ -248,15 +395,30 @@ class WorldRenderer(
         val vmView = FloatArray(16)
         val vmModel = FloatArray(16)
         val vmMvp = FloatArray(16)
-        Matrix.perspectiveM(vmProj, 0, 42f, aspect, 0.02f, 8f)
+        val viewFov = 42f - aim * 8f
+        Matrix.perspectiveM(vmProj, 0, viewFov, aspect, 0.02f, 8f)
         Matrix.setLookAtM(vmView, 0, 0f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
         val kick = recoil
-        val sway = if (draw.reduced) 0f else sin(clock * 2.2f) * 0.008f
+        val sway = if (draw.reduced) 0f else sin(clock * 1.7f) * 0.012f
+        val bob = if (draw.reduced) 0f else sin(clock * 3.1f) * 0.008f
+        val reloadT = if (draw.reloadTicks <= 0 || draw.reload <= 0) 0f
+            else 1f - draw.reload.toFloat() / draw.reloadTicks.toFloat()
+        val dip = if (reloadT <= 0f) 0f else sin(reloadT * Math.PI.toFloat()) * 0.22f
+        val side = if (klass == WeaponClass.PISTOL) 0.18f else if (klass == WeaponClass.SMG) 0.14f else 0.16f
         Matrix.setIdentityM(vmModel, 0)
-        Matrix.translateM(vmModel, 0, 0.16f + sway, -0.18f - kick * 0.03f, -0.42f + kick * 0.05f)
-        Matrix.rotateM(vmModel, 0, -8f - kick * 14f, 1f, 0f, 0f)
-        Matrix.rotateM(vmModel, 0, 180f, 0f, 1f, 0f)
-        val scale = if (klass == WeaponClass.PISTOL) 0.22f else 0.26f
+        Matrix.translateM(
+            vmModel, 0,
+            (side + sway) * (1f - aim * 0.55f),
+            -0.08f - kick * 0.03f - dip + bob + aim * 0.02f,
+            -0.42f + kick * 0.04f
+        )
+        Matrix.rotateM(vmModel, 0, -8f - kick * 16f + dip * 40f, 1f, 0f, 0f)
+        Matrix.rotateM(vmModel, 0, 180f + sway * 30f, 0f, 1f, 0f)
+        val scale = when (klass) {
+            WeaponClass.PISTOL -> 0.2f
+            WeaponClass.SMG -> 0.22f
+            else -> 0.26f
+        }
         Matrix.scaleM(vmModel, 0, scale, scale, scale)
         val tmp = FloatArray(16)
         Matrix.multiplyMM(tmp, 0, vmView, 0, vmModel, 0)
@@ -270,6 +432,13 @@ class WorldRenderer(
         bind(colormap)
         tint(camo[0], camo[1], camo[2], 0f, 1f)
         mesh.draw(mvpLoc, modelLoc, vmMvp, vmModel)
+        dynamic.clear()
+        dynamic.box(0.04f, -0.06f, -0.12f, 0.14f, 0.02f, -0.02f, 0.3f)
+        dynamic.box(0.0f, -0.02f, -0.08f, 0.08f, 0.04f, 0.0f, 0.25f)
+        dynamic.upload()
+        bind(skin)
+        tint(0.78f, 0.64f, 0.5f, 0f, 1f)
+        dynamic.draw(mvpLoc, modelLoc, vmMvp, ident)
         if (flash > 0.15f) {
             dynamic.clear()
             dynamic.box(0.12f, -0.16f, -0.78f, 0.22f, -0.08f, -0.62f, 1f)
@@ -281,10 +450,12 @@ class WorldRenderer(
     }
 
     private fun rebuildWorld(draw: DrawState) {
-        floors.clear(); walls.clear(); crates.clear(); metals.clear(); lamps.clear()
+        floors.clear(); walls.clear(); crates.clear(); olive.clear(); blue.clear(); metals.clear(); lamps.clear()
         paint.clear(); guides.clear(); shade.clear(); far.clear()
         skyline()
-        for (prop in session.sim.map.props) {
+        val span = session.sim.map
+        floors.box(-6f, -0.45f, -6f, span.width * 2f + 6f, -0.004f, span.height * 2f + 6f, 2.2f)
+        for (prop in span.props) {
             if (prop.doorCell >= 0 && draw.openDoors.contains(prop.doorCell)) continue
             when (prop.role) {
                 PropRole.FLOOR, PropRole.RAMP -> floors.boxMm(prop)
@@ -295,35 +466,23 @@ class WorldRenderer(
                 PropRole.PILASTER -> Unit
             }
         }
-        if (draw.quality != "low") {
-            val map = session.sim.map
-            for (index in map.cells.indices) {
-                if (!map.cells[index].walkable || index % 9 != 0) continue
-                val col = index % map.width
-                val row = index / map.width
-                val x = col * 2f + 0.2f
-                val z = row * 2f + 0.2f
-                lamps.box(x, 2.35f, z, x + 0.16f, 2.55f, z + 0.16f, 1f)
-            }
-        }
         dressSlice()
-        floors.upload(); walls.upload(); crates.upload(); metals.upload(); lamps.upload()
+        floors.upload(); walls.upload(); crates.upload(); olive.upload(); blue.upload(); metals.upload(); lamps.upload()
         paint.upload(); guides.upload(); shade.upload(); far.upload()
     }
 
     private fun skyline() {
         val blocks = arrayOf(
-            floatArrayOf(-18f, 0f, 8f, -6f, 7f, 22f),
-            floatArrayOf(-14f, 0f, 24f, -4f, 11f, 34f),
-            floatArrayOf(4f, 0f, -12f, 16f, 6f, -2f),
-            floatArrayOf(22f, 0f, -14f, 36f, 9f, -3f),
-            floatArrayOf(40f, 0f, 6f, 52f, 8f, 18f),
-            floatArrayOf(38f, 0f, 22f, 50f, 13f, 36f),
-            floatArrayOf(6f, 0f, 36f, 20f, 5f, 46f),
-            floatArrayOf(-8f, 0f, 40f, 8f, 4f, 52f)
+            floatArrayOf(-28f, 0f, 6f, -14f, 11f, 18f),
+            floatArrayOf(-22f, 0f, 22f, -10f, 16f, 36f),
+            floatArrayOf(8f, 0f, -22f, 20f, 9f, -8f),
+            floatArrayOf(28f, 0f, -18f, 40f, 13f, -6f),
+            floatArrayOf(52f, 0f, 4f, 66f, 12f, 16f),
+            floatArrayOf(50f, 0f, 22f, 64f, 18f, 38f),
+            floatArrayOf(10f, 0f, 46f, 24f, 8f, 58f),
+            floatArrayOf(-6f, 0f, 48f, 12f, 7f, 60f)
         )
         for (b in blocks) far.box(b[0], b[1], b[2], b[3], b[4], b[5], 8f)
-        far.box(-24f, 0f, -8f, 58f, 2.2f, 56f, 12f)
     }
 
     private fun facade(prop: PropBox) {
@@ -335,17 +494,20 @@ class WorldRenderer(
         val y1 = prop.maxZ / 1000f
         walls.box(x0, y0, z0, x1, y1, z1, 2.4f)
         val partial = y0 > 0.25f || (y1 - y0) < 2.2f
-        if (y0 < 0.25f) {
-            shade.box(x0 - 0.45f, y0, z0 - 0.45f, x1 + 0.45f, y0 + 0.03f, z1 + 0.45f, 1f)
-        }
-        val band = !partial && (x0.toInt() + z0.toInt()) % 3 == 0
-        if (band) {
-            metals.box(x0 - 0.04f, y0 + 1.15f, z0 - 0.04f, x1 + 0.04f, y0 + 1.55f, z1 + 0.04f, 0.6f)
-        }
-        if (!partial || y0 > 1.5f) {
-            val south = z0 > 16f
-            val stripe = if (south) paint else guides
-            stripe.box(x0 - 0.02f, y1 - 0.22f, z0 - 0.02f, x1 + 0.02f, y1 - 0.06f, z1 + 0.02f, 1f)
+        if (!partial) {
+            metals.box(x0 - 0.05f, y1 - 0.1f, z0 - 0.05f, x1 + 0.05f, y1 + 0.06f, z1 + 0.05f, 0.45f)
+            walls.box(x0 - 0.03f, y0, z0 - 0.03f, x1 + 0.03f, y0 + 0.18f, z1 + 0.03f, 1.2f)
+            if ((x0.toInt() + z0.toInt()) % 2 == 0) {
+                metals.box(x0 - 0.04f, y0, z0 - 0.04f, x0 + 0.1f, y1, z0 + 0.1f, 0.25f)
+            }
+            if ((x0.toInt() * 3 + z0.toInt()) % 5 == 0) {
+                metals.box(x1 - 0.14f, y0 + 0.2f, z0 - 0.1f, x1 - 0.02f, y1 + 0.04f, z0 + 0.02f, 0.2f)
+                metals.box(x0 + 0.2f, y1 - 0.02f, z0 - 0.08f, x1 - 0.1f, y1 + 0.08f, z0 + 0.02f, 0.25f)
+            }
+        } else if (y0 > 1.5f) {
+            metals.box(x0 - 0.04f, y0 - 0.05f, z0 - 0.04f, x1 + 0.04f, y0 + 0.08f, z1 + 0.04f, 0.3f)
+        } else if (y1 in 0.7f..1.4f) {
+            metals.box(x0 - 0.03f, y1 - 0.04f, z0 - 0.05f, x1 + 0.03f, y1 + 0.05f, z1 + 0.05f, 0.3f)
         }
     }
 
@@ -356,12 +518,13 @@ class WorldRenderer(
         val z1 = prop.maxY / 1000f
         val y0 = prop.minZ / 1000f
         val kind = ((x0.toInt() * 3) + z0.toInt()) % 5
-        shade.box(x0 - 0.15f, y0, z0 - 0.15f, x1 + 0.15f, y0 + 0.035f, z1 + 0.15f, 1f)
         when (kind) {
             0 -> {
-                paint.box(x0 + 0.08f, y0, z0 + 0.12f, x1 - 0.08f, y0 + 1.45f, z1 - 0.12f, 1f)
-                metals.box(x0 + 0.08f, y0 + 0.35f, z0 + 0.08f, x1 - 0.08f, y0 + 0.48f, z1 - 0.08f, 0.4f)
-                metals.box(x0 + 0.08f, y0 + 0.9f, z0 + 0.08f, x1 - 0.08f, y0 + 1.02f, z1 - 0.08f, 0.4f)
+                crates.box(x0 + 0.12f, y0, z0 + 0.16f, x1 - 0.12f, y0 + 1.05f, z1 - 0.16f, 0.7f)
+                metals.box(x0 + 0.08f, y0, z0 + 0.12f, x0 + 0.22f, y0 + 1.05f, z0 + 0.28f, 0.2f)
+                metals.box(x1 - 0.22f, y0, z0 + 0.12f, x1 - 0.08f, y0 + 1.05f, z0 + 0.28f, 0.2f)
+                metals.box(x0 + 0.08f, y0, z1 - 0.28f, x0 + 0.22f, y0 + 1.05f, z1 - 0.12f, 0.2f)
+                metals.box(x1 - 0.22f, y0, z1 - 0.28f, x1 - 0.08f, y0 + 1.05f, z1 - 0.12f, 0.2f)
             }
             1 -> {
                 crates.box(x0 + 0.15f, y0, z0 + 0.2f, x1 - 0.15f, y0 + 0.72f, z1 - 0.15f, 0.7f)
@@ -370,20 +533,19 @@ class WorldRenderer(
                 metals.box(x1 - 0.22f, y0, z1 - 0.28f, x1 - 0.12f, y0 + 0.72f, z1 - 0.16f, 0.2f)
             }
             2 -> {
-                crates.box(x0 + 0.25f, y0, z0 + 0.35f, x0 + 0.85f, y0 + 0.95f, z0 + 0.95f, 0.4f)
-                crates.box(x0 + 1.05f, y0, z0 + 0.5f, x1 - 0.2f, y0 + 1.05f, z0 + 1.15f, 0.4f)
-                crates.box(x0 + 0.55f, y0, z0 + 1.15f, x0 + 1.2f, y0 + 0.8f, z1 - 0.2f, 0.4f)
+                olive.box(x0 + 0.22f, y0, z0 + 0.32f, x0 + 0.82f, y0 + 0.95f, z0 + 0.92f, 0.35f)
+                olive.box(x0 + 1.05f, y0, z0 + 0.48f, x1 - 0.18f, y0 + 1.05f, z0 + 1.12f, 0.35f)
+                olive.box(x0 + 0.55f, y0, z0 + 1.15f, x0 + 1.15f, y0 + 0.8f, z1 - 0.18f, 0.35f)
+                metals.box(x0 + 0.28f, y0 + 0.9f, z0 + 0.38f, x0 + 0.76f, y0 + 1.0f, z0 + 0.86f, 0.2f)
             }
             3 -> {
-                walls.box(x0 + 0.15f, y0, z0 + 0.35f, x1 - 0.15f, y0 + 1.05f, z1 - 0.25f, 0.8f)
-                walls.box(x0 + 0.35f, y0 + 1.05f, z0 + 0.55f, x0 + 1.15f, y0 + 1.35f, z0 + 1.2f, 0.5f)
+                walls.box(x0 + 0.12f, y0, z0 + 0.28f, x1 - 0.12f, y0 + 0.95f, z1 - 0.22f, 0.8f)
+                walls.box(x0 + 0.28f, y0 + 0.95f, z0 + 0.48f, x0 + 1.2f, y0 + 1.25f, z0 + 1.15f, 0.5f)
             }
             else -> {
-                crates.box(x0 + 0.18f, y0, z0 + 0.22f, x1 - 0.18f, y0 + 1.15f, z1 - 0.22f, 0.65f)
-                metals.box(x0 + 0.12f, y0, z0 + 0.16f, x0 + 0.28f, y0 + 1.15f, z0 + 0.32f, 0.2f)
-                metals.box(x1 - 0.28f, y0, z0 + 0.16f, x1 - 0.12f, y0 + 1.15f, z0 + 0.32f, 0.2f)
-                metals.box(x0 + 0.12f, y0, z1 - 0.32f, x0 + 0.28f, y0 + 1.15f, z1 - 0.16f, 0.2f)
-                metals.box(x1 - 0.28f, y0, z1 - 0.32f, x1 - 0.12f, y0 + 1.15f, z1 - 0.16f, 0.2f)
+                blue.box(x0 + 0.1f, y0, z0 + 0.14f, x1 - 0.1f, y0 + 1.35f, z1 - 0.14f, 0.8f)
+                metals.box(x0 + 0.1f, y0 + 0.42f, z0 + 0.1f, x1 - 0.1f, y0 + 0.54f, z1 - 0.1f, 0.3f)
+                metals.box(x0 + 0.1f, y0 + 0.95f, z0 + 0.1f, x1 - 0.1f, y0 + 1.06f, z1 - 0.1f, 0.3f)
             }
         }
     }
@@ -392,7 +554,6 @@ class WorldRenderer(
         val x0 = prop.minX / 1000f
         val z0 = prop.minY / 1000f
         val y0 = prop.minZ / 1000f
-        shade.box(x0 - 0.05f, y0, z0 - 0.05f, x0 + 2.05f, y0 + 0.03f, z0 + 2.05f, 1f)
         walls.box(x0 + 0.15f, y0, z0 + 0.45f, x0 + 0.85f, y0 + 0.55f, z0 + 1.15f, 0.4f)
         walls.box(x0 + 0.7f, y0, z0 + 0.7f, x0 + 1.45f, y0 + 0.7f, z0 + 1.4f, 0.4f)
         walls.box(x0 + 1.2f, y0, z0 + 0.4f, x0 + 1.9f, y0 + 0.5f, z0 + 1.05f, 0.4f)
@@ -461,15 +622,21 @@ class WorldRenderer(
                 val floor = map.cells[row * map.width + col].floor / 1000f
                 val x0 = col * 2f
                 val z0 = row * 2f
-                val y = floor + 0.03f
+                val y = floor + 0.004f
                 val cx = x0 + 1f
                 val cz = z0 + 1f
                 if (ch !in "#cwMH" && (col == 3 || col == 8 || col == 13)) {
-                    guides.box(x0 + 0.86f, y, z0 + 0.2f, x0 + 1.14f, y + 0.012f, z0 + 1.8f, 1f)
+                    guides.box(x0 + 0.88f, y, z0 + 0.25f, x0 + 1.12f, y + 0.006f, z0 + 1.75f, 1f)
                 }
                 if ((row == 6 || row == 11) && ch !in "#cwMH") {
-                    paint.box(x0 + 0.12f, y + 0.012f, z0 + 0.42f, x0 + 1.88f, y + 0.03f, z0 + 0.62f, 1f)
-                    paint.box(x0 + 0.12f, y + 0.012f, z0 + 1.38f, x0 + 1.88f, y + 0.03f, z0 + 1.58f, 1f)
+                    paint.box(x0 + 0.15f, y, z0 + 0.48f, x0 + 1.85f, y + 0.006f, z0 + 0.62f, 1f)
+                    paint.box(x0 + 0.15f, y, z0 + 1.38f, x0 + 1.85f, y + 0.006f, z0 + 1.52f, 1f)
+                }
+                if (ch !in "#cwMH" && (col * 5 + row * 3) % 11 == 0) {
+                    shade.box(x0 + 0.45f, y, z0 + 0.55f, x0 + 0.95f, y + 0.004f, z0 + 0.95f, 1f)
+                }
+                if (ch !in "#cwMH" && (col * 2 + row) % 9 == 2) {
+                    shade.box(x0 + 0.7f, y, z0 + 0.25f, x0 + 0.76f, y + 0.004f, z0 + 1.2f, 1f)
                 }
                 when (ch) {
                     '+' -> {
@@ -478,8 +645,15 @@ class WorldRenderer(
                         guides.box(cx - 0.05f, floor + 2.55f, cz - 0.42f, cx + 0.05f, floor + 3.05f, cz + 0.42f, 1f)
                     }
                     'H' -> {
-                        metals.box(x0, 1.0f, z0, x0 + 2f, 1.05f, z0 + 2f, 0.4f)
-                        metals.box(x0, 2.15f, z0, x0 + 2f, 2.28f, z0 + 2f, 0.4f)
+                        metals.box(x0, 1.02f, z0, x0 + 0.1f, 2.2f, z0 + 2f, 0.3f)
+                        metals.box(x0 + 1.9f, 1.02f, z0, x0 + 2f, 2.2f, z0 + 2f, 0.3f)
+                        metals.box(x0, 1.0f, z0, x0 + 2f, 1.1f, z0 + 2f, 0.3f)
+                        metals.box(x0, 2.12f, z0, x0 + 2f, 2.28f, z0 + 2f, 0.3f)
+                    }
+                    'd' -> {
+                        metals.box(x0 - 0.04f, 0f, z0 - 0.04f, x0 + 0.1f, 2.35f, z0 + 2.04f, 0.3f)
+                        metals.box(x0 + 1.9f, 0f, z0 - 0.04f, x0 + 2.04f, 2.35f, z0 + 2.04f, 0.3f)
+                        metals.box(x0, 2.2f, z0 - 0.04f, x0 + 2f, 2.4f, z0 + 2.04f, 0.3f)
                     }
                     'K' -> {
                         metals.box(x0, floor + 0.9f, z0, x0 + 2f, floor + 0.98f, z0 + 0.08f, 1f)
@@ -488,15 +662,31 @@ class WorldRenderer(
                         metals.box(x0 + 1.84f, floor, z0, x0 + 1.92f, floor + 0.98f, z0 + 0.1f, 1f)
                     }
                     '1', '2', '3', '4', '5', '6' -> {
-                        paint.box(x0 + 0.15f, y, z0 + 1.55f, x0 + 1.85f, y + 0.02f, z0 + 1.78f, 1f)
+                        paint.box(x0 + 0.2f, y, z0 + 1.6f, x0 + 1.8f, y + 0.006f, z0 + 1.74f, 1f)
                     }
-                    'm' -> metals.box(x0 + 0.25f, y, z0 + 0.25f, x0 + 1.75f, y + 0.02f, z0 + 1.75f, 0.8f)
                 }
             }
         }
-        metals.box(12.2f, 2.6f, 6.2f, 14.3f, 4.5f, 8.4f, 1.1f)
-        metals.box(12.55f, 4.5f, 6.55f, 13.95f, 4.85f, 8.05f, 0.8f)
-        metals.box(13.1f, 4.85f, 7.15f, 13.35f, 5.7f, 7.4f, 0.3f)
+        lampPost(11.2f, 15.6f, 0f)
+        lampPost(19.4f, 15.2f, 0f)
+        lampPost(27f, 23f, 0f)
+        lampPost(17f, 23.2f, 0f)
+        spool(5.3f, 16.6f, 0f)
+        spool(22.4f, 18.7f, 0f)
+        metals.box(12.15f, 2.6f, 6.15f, 14.35f, 4.35f, 8.35f, 1.1f)
+        metals.box(12.5f, 4.35f, 6.5f, 14.0f, 4.7f, 8.0f, 0.8f)
+        metals.box(13.05f, 4.7f, 7.1f, 13.3f, 5.55f, 7.35f, 0.3f)
+    }
+
+    private fun lampPost(x: Float, z: Float, floor: Float) {
+        metals.box(x - 0.05f, floor, z - 0.05f, x + 0.05f, floor + 3.15f, z + 0.05f, 0.2f)
+        metals.box(x - 0.04f, floor + 3.02f, z - 0.04f, x + 0.48f, floor + 3.1f, z + 0.04f, 0.2f)
+        lamps.box(x + 0.22f, floor + 2.9f, z - 0.1f, x + 0.48f, floor + 3.02f, z + 0.1f, 0.3f)
+    }
+
+    private fun spool(x: Float, z: Float, floor: Float) {
+        olive.box(x, floor, z, x + 0.7f, floor + 0.7f, z + 0.28f, 0.3f)
+        metals.box(x - 0.06f, floor + 0.08f, z - 0.04f, x + 0.76f, floor + 0.62f, z + 0.32f, 0.25f)
     }
 
     private fun drawActors(draw: DrawState) {
@@ -605,6 +795,9 @@ class WorldRenderer(
             val fx = cos(yaw).toFloat() * cos(pitch).toFloat()
             val fz = sin(yaw).toFloat() * cos(pitch).toFloat()
             val fy = sin(pitch).toFloat()
+            eyeX = pose.x
+            eyeY = pose.eyeY
+            eyeZ = pose.z
             Matrix.setLookAtM(view, 0, pose.x, pose.eyeY, pose.z, pose.x + fx, pose.eyeY + fy, pose.z + fz, 0f, 1f, 0f)
             return
         }
@@ -624,6 +817,9 @@ class WorldRenderer(
         val ez = (eye?.y ?: 2f) + rz * lean
         val stand = if (eye?.crouch == true) Tuning.crouchEye else Tuning.standEye
         val ey = (eye?.feet ?: 0f) + stand / 1000f + if (eye?.alive == false) 0.9f else 0f
+        eyeX = ex
+        eyeY = ey
+        eyeZ = ez
         Matrix.setLookAtM(view, 0, ex, ey, ez, ex + fx, ey + fz, ez + fy, 0f, 1f, 0f)
     }
 
@@ -738,6 +934,53 @@ class WorldRenderer(
             quad(maxX, minY, minZ, maxX / s, minY / s, minX, minY, minZ, minX / s, minY / s, minX, maxY, minZ, minX / s, maxY / s, maxX, maxY, minZ, maxX / s, maxY / s, 0f, 0f, -1f)
             quad(maxX, minY, maxZ, maxZ / s, minY / s, maxX, minY, minZ, minZ / s, minY / s, maxX, maxY, minZ, minZ / s, maxY / s, maxX, maxY, maxZ, maxZ / s, maxY / s, 1f, 0f, 0f)
             quad(minX, minY, minZ, minZ / s, minY / s, minX, minY, maxZ, maxZ / s, minY / s, minX, maxY, maxZ, maxZ / s, maxY / s, minX, maxY, minZ, minZ / s, maxY / s, -1f, 0f, 0f)
+        }
+
+        fun screen() {
+            clear()
+            vert(-1f, -1f, 0f, 0f, 0f, 1f, 0f, 1f)
+            vert(1f, -1f, 0f, 0f, 0f, 1f, 1f, 1f)
+            vert(1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f)
+            vert(-1f, -1f, 0f, 0f, 0f, 1f, 0f, 1f)
+            vert(1f, 1f, 0f, 0f, 0f, 1f, 1f, 0f)
+            vert(-1f, 1f, 0f, 0f, 0f, 1f, 0f, 0f)
+        }
+
+        fun dome() {
+            val rings = 14
+            val segs = 28
+            val radius = 90f
+            val cx = 20f
+            val cy = 6f
+            val cz = 16f
+            for (lat in 0 until rings) {
+                val t0 = -0.15f + lat / rings.toFloat() * 1.15f
+                val t1 = -0.15f + (lat + 1) / rings.toFloat() * 1.15f
+                val y0 = kotlin.math.sin(t0 * Math.PI.toFloat() / 2f)
+                val y1 = kotlin.math.sin(t1 * Math.PI.toFloat() / 2f)
+                val r0 = kotlin.math.cos(t0 * Math.PI.toFloat() / 2f)
+                val r1 = kotlin.math.cos(t1 * Math.PI.toFloat() / 2f)
+                for (s in 0 until segs) {
+                    val a0 = s / segs.toFloat() * Math.PI.toFloat() * 2f
+                    val a1 = (s + 1) / segs.toFloat() * Math.PI.toFloat() * 2f
+                    fun place(rad: Float, y: Float, a: Float): FloatArray {
+                        val nx = kotlin.math.cos(a) * rad
+                        val ny = y
+                        val nz = kotlin.math.sin(a) * rad
+                        return floatArrayOf(cx + nx * radius, cy + ny * radius, cz + nz * radius, nx, ny, nz)
+                    }
+                    val p00 = place(r0, y0, a0)
+                    val p10 = place(r0, y0, a1)
+                    val p01 = place(r1, y1, a0)
+                    val p11 = place(r1, y1, a1)
+                    vert(p00[0], p00[1], p00[2], p00[3], p00[4], p00[5], 0f, 0f)
+                    vert(p10[0], p10[1], p10[2], p10[3], p10[4], p10[5], 0f, 0f)
+                    vert(p11[0], p11[1], p11[2], p11[3], p11[4], p11[5], 0f, 0f)
+                    vert(p00[0], p00[1], p00[2], p00[3], p00[4], p00[5], 0f, 0f)
+                    vert(p11[0], p11[1], p11[2], p11[3], p11[4], p11[5], 0f, 0f)
+                    vert(p01[0], p01[1], p01[2], p01[3], p01[4], p01[5], 0f, 0f)
+                }
+            }
         }
 
         fun boxMm(prop: PropBox) {
@@ -901,6 +1144,7 @@ class WorldRenderer(
             layout(location = 2) in vec2 aUv;
             uniform mat4 uMvp;
             uniform mat4 uModel;
+            uniform vec3 uCam;
             out vec3 vN;
             out vec2 vUv;
             out float vDist;
@@ -909,7 +1153,7 @@ class WorldRenderer(
                 vN = mat3(uModel) * aNrm;
                 vUv = aUv;
                 gl_Position = uMvp * world;
-                vDist = length(world.xyz);
+                vDist = length(world.xyz - uCam);
             }
         """.trimIndent()
 
@@ -921,24 +1165,42 @@ class WorldRenderer(
             uniform float uEmit;
             uniform float uAlpha;
             uniform float uCap;
+            uniform float uSky;
             in vec3 vN;
             in vec2 vUv;
             in float vDist;
             out vec4 fragColor;
             void main() {
                 vec3 n = normalize(vN);
+                if (uEmit > 3.0) {
+                    vec4 texel = texture(uTex, vUv);
+                    fragColor = vec4(texel.rgb * uTint, texel.a * uAlpha);
+                    return;
+                }
+                if (uSky > 0.5) {
+                    float h = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+                    vec3 horizon = vec3(0.98, 0.72, 0.46);
+                    vec3 zenith = vec3(0.32, 0.58, 0.92);
+                    vec3 skyCol = mix(horizon, zenith, smoothstep(0.42, 0.82, h));
+                    vec3 sunDir = normalize(vec3(0.22, 0.72, 0.42));
+                    float sunDot = max(dot(n, sunDir), 0.0);
+                    float disc = clamp((sunDot - 0.992) * 90.0, 0.0, 1.0);
+                    skyCol += vec3(1.0, 0.97, 0.85) * disc;
+                    skyCol += vec3(1.0, 0.72, 0.40) * pow(sunDot, 28.0) * 0.35;
+                    fragColor = vec4(skyCol, 1.0);
+                    return;
+                }
                 vec3 sun = normalize(vec3(0.45, 0.82, 0.28));
                 float ndl = max(dot(n, sun), 0.0);
-                float wrap = max(dot(n, sun) * 0.5 + 0.5, 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = min(texture(uTex, vUv).rgb * uTint, vec3(uCap));
-                vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * (ndl * 1.05 + wrap * 0.22));
-                vec3 mapped = lit / (vec3(1.0) + lit);
-                mapped += albedo * uEmit;
-                float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
-                vec3 fogCol = vec3(0.55, 0.66, 0.78);
-                fragColor = vec4(mix(mapped, fogCol, fog * (1.0 - uEmit)), uAlpha);
+                vec3 ambient = mix(vec3(0.50, 0.42, 0.32), vec3(0.42, 0.50, 0.60), hemi) * 0.46;
+                vec3 lit = albedo * (ambient + vec3(1.25, 1.05, 0.74) * ndl);
+                float peak = max(lit.r, max(lit.g, lit.b));
+                if (peak > 1.0) lit *= (1.0 + (peak - 1.0) * 0.28) / peak;
+                lit += albedo * uEmit;
+                float fog = clamp((vDist - 20.0) / 50.0, 0.0, 0.16);
+                fragColor = vec4(mix(lit, vec3(0.76, 0.82, 0.88), fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
 
@@ -948,6 +1210,7 @@ class WorldRenderer(
             attribute vec2 aUv;
             uniform mat4 uMvp;
             uniform mat4 uModel;
+            uniform vec3 uCam;
             varying vec3 vN;
             varying vec2 vUv;
             varying float vDist;
@@ -956,7 +1219,7 @@ class WorldRenderer(
                 vN = mat3(uModel) * aNrm;
                 vUv = aUv;
                 gl_Position = uMvp * world;
-                vDist = length(world.xyz);
+                vDist = length(world.xyz - uCam);
             }
         """.trimIndent()
 
@@ -967,21 +1230,37 @@ class WorldRenderer(
             uniform float uEmit;
             uniform float uAlpha;
             uniform float uCap;
+            uniform float uSky;
             varying vec3 vN;
             varying vec2 vUv;
             varying float vDist;
             void main() {
                 vec3 n = normalize(vN);
-                vec3 sun = normalize(vec3(0.45, 0.82, 0.28));
-                float ndl = max(dot(n, sun), 0.0);
+                if (uEmit > 3.0) {
+                    vec4 texel = texture2D(uTex, vUv);
+                    gl_FragColor = vec4(texel.rgb * uTint, texel.a * uAlpha);
+                    return;
+                }
+                if (uSky > 0.5) {
+                    float h = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+                    vec3 skyCol = mix(vec3(0.98, 0.72, 0.46), vec3(0.32, 0.58, 0.92), smoothstep(0.42, 0.82, h));
+                    float sunDot = max(dot(n, normalize(vec3(0.22, 0.72, 0.42))), 0.0);
+                    float disc = clamp((sunDot - 0.992) * 90.0, 0.0, 1.0);
+                    skyCol += vec3(1.0, 0.97, 0.85) * disc;
+                    skyCol += vec3(1.0, 0.72, 0.40) * pow(sunDot, 28.0) * 0.35;
+                    gl_FragColor = vec4(skyCol, 1.0);
+                    return;
+                }
+                float ndl = max(dot(n, normalize(vec3(0.45, 0.82, 0.28))), 0.0);
                 float hemi = n.y * 0.5 + 0.5;
                 vec3 albedo = min(texture2D(uTex, vUv).rgb * uTint, vec3(uCap));
-                vec3 ambient = vec3(0.34, 0.40, 0.50) * mix(0.55, 1.05, hemi);
-                vec3 lit = albedo * (ambient + vec3(1.28, 1.02, 0.78) * ndl);
-                vec3 mapped = lit / (vec3(1.0) + lit);
-                mapped += albedo * uEmit;
-                float fog = clamp((vDist - 11.0) / 20.0, 0.0, 0.5);
-                gl_FragColor = vec4(mix(mapped, vec3(0.55, 0.66, 0.78), fog * (1.0 - uEmit)), uAlpha);
+                vec3 ambient = mix(vec3(0.50, 0.42, 0.32), vec3(0.42, 0.50, 0.60), hemi) * 0.46;
+                vec3 lit = albedo * (ambient + vec3(1.25, 1.05, 0.74) * ndl);
+                float peak = max(lit.r, max(lit.g, lit.b));
+                if (peak > 1.0) lit *= (1.0 + (peak - 1.0) * 0.28) / peak;
+                lit += albedo * uEmit;
+                float fog = clamp((vDist - 20.0) / 50.0, 0.0, 0.16);
+                gl_FragColor = vec4(mix(lit, vec3(0.76, 0.82, 0.88), fog * (1.0 - uEmit)), uAlpha);
             }
         """.trimIndent()
     }

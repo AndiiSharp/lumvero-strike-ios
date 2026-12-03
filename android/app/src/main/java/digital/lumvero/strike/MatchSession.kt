@@ -90,7 +90,14 @@ data class DrawState(
     val quality: String,
     val shotSerial: Int,
     val spark: FloatArray?,
-    val weaponRaw: String
+    val weaponRaw: String,
+    val ads: Int = 0,
+    val adsTicks: Int = 14,
+    val reload: Int = 0,
+    val reloadTicks: Int = 90,
+    val ammo: Int = 30,
+    val reserve: Int = 90,
+    val health: Int = 100
 )
 
 /**
@@ -206,6 +213,8 @@ class MatchSession(
 
     fun drawState(): DrawState = synchronized(lock) {
         val alpha = if (sim.ended) 1f else (accumulator.toFloat() / STEP_NS.toFloat()).coerceIn(0f, 1f)
+        val human = sim.actors.firstOrNull()
+        val stats = human?.let { WeaponTable.stats(it.weapons.getOrNull(it.slot) ?: WeaponId.LEISTE) }
         DrawState(
             actors = mix(alpha),
             alpha = alpha,
@@ -213,12 +222,19 @@ class MatchSession(
             fov = settings.fov.coerceIn(Tuning.fovMin, Tuning.fovMax),
             reduced = settings.reducedMotion,
             camo = camo,
-            pitch = sim.actors.firstOrNull()?.pitch ?: 0,
+            pitch = human?.pitch ?: 0,
             eyeActor = 0,
             quality = settings.graphics,
             shotSerial = shotSerial,
             spark = if (hasSpark) spark.copyOf() else null,
-            weaponRaw = sim.actors.firstOrNull()?.let { it.weapons.getOrNull(it.slot)?.raw } ?: "leiste"
+            weaponRaw = human?.let { it.weapons.getOrNull(it.slot)?.raw } ?: "leiste",
+            ads = human?.ads ?: 0,
+            adsTicks = stats?.adsTicks ?: 14,
+            reload = human?.reload ?: 0,
+            reloadTicks = stats?.reload ?: 90,
+            ammo = human?.mag?.getOrNull(human.slot) ?: 0,
+            reserve = human?.reserve?.getOrNull(human.slot) ?: 0,
+            health = human?.health ?: 0
         )
     }
 

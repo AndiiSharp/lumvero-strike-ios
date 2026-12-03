@@ -385,7 +385,7 @@ private fun MatchChrome(
         }
         Text("${frame.health}", color = Bone, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 130.dp, bottom = 18.dp))
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${frame.ammo}", color = Bone, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("${frame.ammo}  ${frame.reserve}", color = Bone, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Mini(weaponName(frame.weapon), false) { session.setSlot((frame.slot + 1) % 6) }
         }
         Joystick(Modifier.align(if (profile.settings.leftHand) Alignment.BottomEnd else Alignment.BottomStart)) { x, y -> session.setMove(x, y) }
