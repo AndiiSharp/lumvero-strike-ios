@@ -39,6 +39,7 @@ The simulation stays original. These files are presentation only.
 
 | Item | License | Source |
 | --- | --- | --- |
+| `figure.obj` (from `characterMedium.fbx` in Animated Characters Survivors) | CC0, stated in that pack's `License.txt` | https://kenney.nl/assets/animated-characters-2 |
 | `view-rifle.obj` | CC0 | https://opengameart.org/content/simple-low-poly-assault-rifle |
 | `view-smg.obj`, `view-pistol.glb` (from that pack's OBJ, upstream compact file was named P90) | CC0 | https://opengameart.org/content/low-poly-animated-guns |
 | `blaster.glb`, `blaster-repeater.glb` (shipped as `blaster.lmv`, `repeater.lmv`) and `colormap.png` | CC0, as stated in the kit README ("3D Models (CC0 licensed)") | https://github.com/KenneyNL/Starter-Kit-FPS `models/` |

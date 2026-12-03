@@ -100,7 +100,10 @@ data class DrawState(
     val health: Int = 100,
     val scoreNord: Int = 0,
     val scoreSud: Int = 0,
-    val clock: String = "0:00"
+    val clock: String = "0:00",
+    val feed: List<String> = emptyList(),
+    val marker: Int = 0,
+    val hurtSide: Float = 0f
 )
 
 /**
@@ -145,6 +148,11 @@ class MatchSession(
     private val dealt = HashMap<String, Int>()
     private val feed = ArrayDeque<String>()
     private var shotSerial = 0
+    private var markerKind = 0
+    private var markerAge = 99
+    private var hurtAge = 99
+    private var hurtX = 0
+    private var hurtY = 0
     private var hasSpark = false
     private var spark = FloatArray(3)
     private var lastCallout: Callout? = null
@@ -251,7 +259,10 @@ class MatchSession(
             health = human?.health ?: 0,
             scoreNord = sim.scoreNord,
             scoreSud = sim.scoreSud,
-            clock = matchClock(sim.phase, sim.phaseTick)
+            clock = matchClock(sim.phase, sim.phaseTick),
+            feed = feed.toList(),
+            marker = if (markerAge < 18) markerKind else 0,
+            hurtSide = hurtSide(human)
         )
     }
 
@@ -284,7 +295,18 @@ class MatchSession(
         )
     }
 
+    private fun hurtSide(human: digital.lumvero.strike.core.sim.Actor?): Float {
+        if (human == null || hurtAge >= 28) return 0f
+        val dx = hurtX - human.x
+        val dy = hurtY - human.y
+        val aim = Trig.atan2(dy, dx)
+        val delta = Angle(human.yaw).delta(Angle(aim))
+        return if (delta < 0) -1f else 1f
+    }
+
     private fun tick() {
+        markerAge += 1
+        hurtAge += 1
         val shot = synchronized(lock) {
             val human = sim.actors.firstOrNull()
             if (human != null) {
@@ -309,15 +331,31 @@ class MatchSession(
         val human = sim.actors.firstOrNull() ?: return
         for (event in sim.events) {
             when (event) {
-                is SimEvent.Hit -> if (event.shooter == 0) {
-                    val id = human.weapons[human.slot].raw
-                    dealt[id] = (dealt[id] ?: 0) + event.amount
+                is SimEvent.Hit -> {
+                    if (event.shooter == 0) {
+                        val id = human.weapons[human.slot].raw
+                        dealt[id] = (dealt[id] ?: 0) + event.amount
+                        markerKind = if (event.head) 2 else 1
+                        markerAge = 0
+                    }
+                    if (event.victim == 0) {
+                        val from = sim.actors.getOrNull(event.shooter)
+                        if (from != null) {
+                            hurtAge = 0
+                            hurtX = from.x
+                            hurtY = from.y
+                        }
+                    }
                 }
                 is SimEvent.Killed -> {
                     if (event.victim == 0) deaths += 1
+                    if (event.killer == 0) {
+                        markerKind = 2
+                        markerAge = 0
+                    }
                     val who = sim.actors.getOrNull(event.killer)
                     val name = if (who?.team == Team.NORDLICHT) "Nordlicht" else "Südwall"
-                    feed.addFirst(name)
+                    feed.addFirst("$name  Ausschaltung")
                     while (feed.size > 4) feed.removeLast()
                 }
                 is SimEvent.Fired -> if (event.actor == 0) {
